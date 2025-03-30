@@ -2,7 +2,7 @@
 
 # Variables
 REPO_URL="https://github.com/ibanks42/dotfiles.git"
-TEMP_PATH="/tmp/nvim-install"
+DOTFILES_PATH="$HOME:/dotfiles"
 NVIM_CONFIG_PATH="$HOME/.config/nvim"
 NVIM_SHARE_PATH="$HOME/.local/share/nvim"
 NVIM_DATA_PATH="$HOME/.local/share/nvim"
@@ -63,18 +63,18 @@ install_git() {
 }
 
 clone_repository() {
-  if [ -d "$TEMP_PATH" ]; then
+  if [ -d "$DOTFILES_PATH" ]; then
     echo "-> Removing existing temporary directory..."
-    rm -rf "$TEMP_PATH"
+    rm -rf "$DOTFILES_PATH"
   fi
 
   echo "-> Cloning repository..."
 
-  git clone -q "$REPO_URL" "$TEMP_PATH"
+  git clone -q "$REPO_URL" "$DOTFILES_PATH"
 
   # Get the submodules
   echo "-> Updating font submodules..."
-  cd "$TEMP_PATH" || exit
+  cd "$DOTFILES_PATH" || exit
   git submodule -q update --init --recursive
 
   cd "$CWD" || exit
@@ -86,11 +86,10 @@ install_gh() {
     GHVERSION=$(wget -q "https://api.github.com/repos/cli/cli/releases/latest" -O - | grep -Po '"tag_name": *"v\K[^"]*')
     wget -qO gh.tar.gz "https://github.com/cli/cli/releases/download/v${GHVERSION}/gh_${GHVERSION}_linux_amd64.tar.gz"
     tar xf gh.tar.gz
-    sudo install "gh_${GHVERSION}_linux_amd64/bin/gh" -D -t /usr/bin/
-    sudo cp -R "gh_${GHVERSION}_linux_amd64/share" /usr/local
+    sudo install "gh_${GHVERSION}_linux_amd64/bin/gh" -D -t "$HOME/.local/bin"
+    sudo cp -R "gh_${GHVERSION}_linux_amd64/share" "$HOME/.local/bin"
 
     rm -rf gh.tar.gz "gh_${GHVERSION}_linux_amd64"
-
     gh auth login
   fi
 }
@@ -98,12 +97,13 @@ install_gh() {
 install_nvim() {
   if ! command -v nvim &>/dev/null; then
     echo "-> Installing neovim..."
-    cd "$TEMP_PATH" || exit
+    cd "$DOTFILES_PATH" || exit
     wget -q -O nvim-linux64.tar.gz "https://github.com/neovim/neovim/releases/latest/download/nvim-linux64.tar.gz"
     tar -xf nvim-linux64.tar.gz
-    sudo install nvim-linux64/bin/nvim /usr/local/bin/nvim
-    sudo cp -R nvim-linux64/lib /usr/local/
-    sudo cp -R nvim-linux64/share /usr/local
+    sudo install nvim-linux64/bin/nvim "$HOME/.local/bin/nvim"
+    sudo cp -R nvim-linux64/lib "$HOME/.local/bin"
+    sudo cp -R nvim-linux64/share "$HOME/.local/bin"
+    rm -rf nvim-linux64.tar.gz nvim-linux64
     cd "$CWD" || exit
   fi
 
@@ -126,12 +126,7 @@ install_nvim() {
 
   echo "-> Copying Neovim configuration..."
 
-  cp -f -r "$TEMP_PATH/nvim" "$NVIM_CONFIG_PATH"
-
-  if [[ -z $(gh ext list | grep "meiji163/gh-notify") ]]; then
-    echo "-> Installing gh-notify for neovim dashboard..."
-    gh ext install meiji163/gh-notify
-  fi
+  ln -s "$DOTFILES_PATH/nvim" "$NVIM_CONFIG_PATH"
 
   printf "\u2705Neovim configuration installed successfully.\n"
 }
@@ -139,15 +134,16 @@ install_nvim() {
 install_zellij() {
   if ! command -v zellij &>/dev/null; then
     echo "-> Installing zellij..."
-    cd "$TEMP_PATH" || exit
+    cd "$DOTFILES_PATH" || exit
     wget -q -O "zellij.tar.xz" "https://github.com/zellij-org/zellij/releases/latest/download/zellij-x86_64-unknown-linux-musl.tar.gz"
-    tar -xf "zellij.tar.xz"
-    sudo install zellij /usr/local/bin/zellij
+    tar -xvf "zellij.tar.xz" -C ./zj --strip-components=1 zellij
+    sudo install zellij "$HOME/.local/bin/zellij"
+    rm -rf zj zellij.tar.xz
     cd "$CWD" || exit
   fi
 
   echo "-> Copying zellij configuration..."
-  cp -f -r "$TEMP_PATH/zelli" "$HOME/.config/zellij"
+  ln -s "$DOTFILES_PATH/zellij" "$HOME/.config/"
   printf "\u2705Zellij installed successfully...\n"
 }
 
@@ -173,7 +169,7 @@ install_ghostty() {
     esac
 
     echo "-> Installing ghostty..."
-    cd "$TEMP_PATH" || exit
+    cd "$DOTFILES_PATH" || exit
     git clone https://github.com/ghostty-org/ghostty.git ghostty-src
     cd ghostty-src || exit
 
@@ -186,7 +182,7 @@ install_ghostty() {
 
     "$zig_location/zig" build -p "$HOME/.local" -Doptimize=ReleaseFast
 
-    cp -f -r "$TEMP_PATH/ghostty" "$HOME/.config"
+    ln -s "$DOTFILES_PATH/ghostty" "$HOME/.config/ghostty"
 
     cd "$CWD" || exit
 
@@ -198,18 +194,18 @@ install_fonts() {
   echo "-> Installing fonts..."
   mkdir -p "$HOME/.local/share/fonts"
 
-  if [ ! -d "$TEMP_PATH/fonts" ]; then
+  if [ ! -d "$DOTFILES_PATH/fonts" ]; then
     echo "-> Fonts directory not found. Skipping font installation."
     return
   fi
 
-  find "$TEMP_PATH/fonts" -type f \( -name "*.ttf" -o -name "*.otf" \) -exec cp {} "$HOME/.local/share/fonts" \;
+  find "$DOTFILES_PATH/fonts" -type f \( -name "*.ttf" -o -name "*.otf" \) -exec cp {} "$HOME/.local/share/fonts" \;
 
   fc-cache -f
 }
 
 install_ideavim() {
-  cp -f "$TEMP_PATH/idea/.ideavimrc" "$HOME/.ideavimrc"
+  ln -s "$DOTFILES_PATH/idea/.ideavimrc" "$HOME/.ideavimrc"
 }
 
 install_mise() {
@@ -225,26 +221,28 @@ install_miscellaneous() {
   echo "-> Setting up bash and installing requirements..."
   if ! command -v eza &>/dev/null; then
     echo "-> Installing eza (ls alternative)..."
-    cd "$TEMP_PATH" || exit
+    cd "$DOTFILES_PATH" || exit
     wget -qO eza.tar.gz "https://github.com/eza-community/eza/releases/latest/download/eza_x86_64-unknown-linux-gnu.tar.gz"
     tar xf eza.tar.gz
-    sudo install eza /usr/bin/eza
+    sudo install eza "$HOME/.local/bin"
+    rm -rf eza eza.tar.gz
     cd "$CWD" || exit
   fi
 
   if ! command -v fzf &>/dev/null; then
     echo "-> Installing fzf (telescope alternative)..."
-    cd "$TEMP_PATH" || exit
+    cd "$DOTFILES_PATH" || exit
     FZFVERSION=$(wget -q "https://api.github.com/repos/junegunn/fzf/releases/latest" -O - | grep -Po '"tag_name": *"v\K[^"]*')
     wget -qO fzf.tar.gz "https://github.com/junegunn/fzf/releases/download/v${FZFVERSION}/fzf-${FZFVERSION}-linux_amd64.tar.gz"
     tar xf fzf.tar.gz fzf
-    sudo install fzf -D -t /usr/local/bin/
+    sudo install fzf -D -t "$HOME/.local/bin"
+    rm -rf fzf.tar.gz fzf
     cd "$CWD" || exit
   fi
 
   if ! command -v zoxide &>/dev/null; then
     echo "-> Installing zoxide (cd alternative)..."
-    cd "$TEMP_PATH" || exit
+    cd "$DOTFILES_PATH" || exit
     wget -qO- https://raw.githubusercontent.com/ajeetdsouza/zoxide/main/install.sh | sh
     tee -a "$HOME/.bashrc" <<<"export PATH=\"\$PATH:\$HOME/.local/bin\"" >/dev/null 2>&1
     tee -a "$HOME/.bashrc" <<<"eval \"\$(zoxide init bash)\"" >/dev/null 2>&1
@@ -253,47 +251,38 @@ install_miscellaneous() {
 
   if ! command -v fdfind &>/dev/null; then
     echo "-> Installing fd..."
-    cd "$TEMP_PATH" || exit
+    cd "$DOTFILES_PATH" || exit
     FDVERSION=$(wget -q "https://api.github.com/repos/sharkdp/fd/releases/latest" -O - | grep -Po '"tag_name": *"v\K[^"]*')
     wget -qO fd.tar.gz "https://github.com/sharkdp/fd/releases/download/v${FDVERSION}/fd-v${FDVERSION}-x86_64-unknown-linux-musl.tar.gz"
     tar xf fd.tar.gz
     cp "fd-v${FDVERSION}-x86_64-unknown-linux-musl/fd" "fd-v${FDVERSION}-x86_64-unknown-linux-musl/fdfind"
-    sudo install "fd-v${FDVERSION}-x86_64-unknown-linux-musl/fd" -D -t /usr/local/bin/
-    sudo install "fd-v${FDVERSION}-x86_64-unknown-linux-musl/fdfind" -D -t /usr/local/bin/
-    cd "$CWD" || exit
-  fi
-
-  if ! command -v fdfind &>/dev/null; then
-    echo "-> Installing fd..."
-    cd "$TEMP_PATH" || exit
-    FDVERSION=$(wget -q "https://api.github.com/repos/sharkdp/fd/releases/latest" -O - | grep -Po '"tag_name": *"v\K[^"]*')
-    wget -qO fd.tar.gz "https://github.com/sharkdp/fd/releases/download/v${FDVERSION}/fd-v${FDVERSION}-x86_64-unknown-linux-musl.tar.gz"
-    tar xf fd.tar.gz
-    cp "fd-v${FDVERSION}-x86_64-unknown-linux-musl/fd" "fd-v${FDVERSION}-x86_64-unknown-linux-musl/fdfind"
-    sudo install "fd-v${FDVERSION}-x86_64-unknown-linux-musl/fd" -D -t /usr/local/bin/
-    sudo install "fd-v${FDVERSION}-x86_64-unknown-linux-musl/fdfind" -D -t /usr/local/bin/
+    sudo install "fd-v${FDVERSION}-x86_64-unknown-linux-musl/fd" -D -t "$HOME/.local/bin"
+    sudo install "fd-v${FDVERSION}-x86_64-unknown-linux-musl/fdfind" -D -t "$HOME/.local/bin"
+    rm -rf fd.tar.gz "fd-v${FDVERSION}-x86_64-unknown-linux-musl"
     cd "$CWD" || exit
   fi
 
   if ! command -v lazygit &>/dev/null; then
     echo "-> Installing lazygit..."
-    cd "$TEMP_PATH" || exit
+    cd "$DOTFILES_PATH" || exit
     LAZYGIT_VERSION=$(wget -q "https://api.github.com/repos/jesseduffield/lazygit/releases/latest" -O - | grep -Po '"tag_name": *"v\K[^"]*')
     wget -qO lazygit.tar.gz "https://github.com/jesseduffield/lazygit/releases/download/v${LAZYGIT_VERSION}/lazygit_${LAZYGIT_VERSION}_Linux_x86_64.tar.gz"
     tar xf lazygit.tar.gz lazygit
-    sudo install lazygit -D -t /usr/local/bin/
+    sudo install lazygit -D -t "$HOME/.local/bin"
+    rm -rf lazygit.tar.gz lazygit
     cd "$CWD" || exit
   fi
 
   if ! command -v batcat &>/dev/null; then
     echo "-> Installing bat..."
-    cd "$TEMP_PATH" || exit
+    cd "$DOTFILES_PATH" || exit
     BATCATVERSION=$(wget -q "https://api.github.com/repos/sharkdp/bat/releases/latest" -O - | grep -Po '"tag_name": *"v\K[^"]*')
     wget -qO bat.tar.gz "https://github.com/sharkdp/bat/releases/download/v${BATCATVERSION}/bat-v${BATCATVERSION}-x86_64-unknown-linux-musl.tar.gz"
     tar xf bat.tar.gz
-    sudo mv "bat-v${BATCATVERSION}-x86_64-unknown-linux-musl" /usr/local/bat
-    tee -a "$HOME/.bashrc" <<<"alias bat='/usr/local/bat/bat'" >/dev/null 2>&1
-    tee -a "$HOME/.bashrc" <<<"alias batcat='/usr/local/bat/bat'" >/dev/null 2>&1
+    sudo mv "bat-v${BATCATVERSION}-x86_64-unknown-linux-musl" "$HOME/.local/bin/bat"
+    tee -a "$HOME/.bashrc" <<<"alias bat='$HOME/.local/bin/bat/bat'" >/dev/null 2>&1
+    tee -a "$HOME/.bashrc" <<<"alias batcat='$HOME/.local/bin/bat/bat'" >/dev/null 2>&1
+    rm -rf bat.tar.gz
     cd "$CWD" || exit
   fi
 }
@@ -325,7 +314,7 @@ install_zsh ()
  
   sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"
  
-  cp -f -r "$TEMP_PATH/zsh/.zshrc" "$HOME/.zshrc"
+  cp -f -r "$DOTFILES_PATH/zsh/.zshrc" "$HOME/.zshrc"
 }
 
 update_packages
@@ -352,17 +341,7 @@ install_ideavim
 
 install_zsh
 
-echo "-> Cleaning up..."
-# Cleanup
-# rm -rf "$TEMP_PATH"
-
 echo ""
 printf "\u2705Done!\n"
 echo ""
 
-echo "-------------------"
-echo "Run the following to finish installation"
-echo ""
-echo "  source ~/.bashrc"
-echo ""
-echo "-------------------"
