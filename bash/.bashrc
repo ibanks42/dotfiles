@@ -89,8 +89,8 @@ fi
 unset _dotbash
 
 # Flyline (github.com/HalFrgrd/flyline) replaces readline; only where it's installed.
-# Suggestions open on Tab only, not while typing.
+# The suggestion popup opens on Tab only, but the top match shows as ghost text while typing.
 if enable flyline 2>/dev/null || { [ -r "$HOME/.local/lib/libflyline.so" ] &&
   enable -f "$HOME/.local/lib/libflyline.so" flyline; }; then
-  flyline suggestions --auto-suggest false
+  flyline suggestions --auto-suggest false --auto-suggest-inline true
 fi
