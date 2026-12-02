@@ -10,6 +10,7 @@ AppData
 .bashrc
 .bashrc.local
 .bash_profile
+.config/bash
 .config/nvim
 .config/ghostty
 .config/yazi

@@ -15,19 +15,19 @@ says what changes on Windows, or that it doesn't apply.
 1. **Ask before you change anything.** Show the user the list of modules below
    and ask which ones to install. Defaults are marked ✅. On Windows, show only
    the modules that apply there.
-2. **Back up before you replace.** chezmoi replaces whatever sits at a link's
-   path, including a whole folder. On Linux and macOS its first script moves
-   any real file or folder it finds there to
+2. **Back up before you replace.** chezmoi replaces whatever sits at a path
+   it manages, including a whole folder at a link's path. On Linux and macOS
+   its first script moves the files it would replace to
    `~/.backup/dotfiles/<YYYYMMDD-HHMMSS>/<same relative path>`. On Windows
    that script doesn't run: run `chezmoi status` before the first
    `chezmoi apply` and move every path marked `M` to
    `%USERPROFILE%\.backup\dotfiles\<YYYYMMDD-HHMMSS>\` yourself. Never delete
    user files.
-3. **Link, don't copy.** Configs are symlinks into the repo, so edits land in
-   git. chezmoi makes them; don't run `ln -s` by hand for anything listed
-   under [chezmoi](#chezmoi). The exceptions are fonts (copied),
-   `~/.bashrc.local` (created, never linked) and anything installed by its
-   own installer script.
+3. **Let chezmoi place the configs.** It links config folders into the repo
+   and copies single files (see [chezmoi](#chezmoi)); don't run `ln -s` or
+   `cp` by hand for anything listed there. The exceptions are
+   `~/.bashrc.local` (created once, then left alone) and anything installed
+   by its own installer script.
 4. **Detect the OS and package manager.** Don't assume Arch. Use `pacman`/`paru`,
    `dnf`, `apt` or `brew` as appropriate (`winget`, falling back to `scoop`, on
    Windows), and tell the user about any package that isn't available (see
@@ -35,7 +35,7 @@ says what changes on Windows, or that it doesn't apply.
 5. **Keep machine-specific settings out of git.** Anything that only makes sense
    on this machine (SDK paths, tools installed only here, secrets, blocks that
    installers append to `~/.bashrc`) goes in `~/.bashrc.local`, not in
-   `bash/.bashrc`. On Windows the equivalent is the PowerShell profile
+   `home/dot_bashrc`. On Windows the equivalent is the PowerShell profile
    (`$PROFILE`), which is not in this repo.
 6. **Finish with a summary**: what you installed, what you linked, what you
    backed up, and any manual steps left for the user.
@@ -74,36 +74,47 @@ Then:
 
 What `chezmoi apply` does:
 
-- **Links.** Every `symlink_*.tmpl` file under `home/` becomes a link into the
-  repo. `home/dot_config/symlink_nvim.tmpl` is `~/.config/nvim`, pointing at
-  `$DOTFILES/nvim`. The module sections below name each link.
-  `home/.chezmoiignore` leaves out the ones that don't apply to this OS or to
-  the answers above.
+- **Links, for config folders and files that programs rewrite.** Every
+  `symlink_*.tmpl` file under `home/` becomes a link into the repo.
+  `home/dot_config/symlink_nvim.tmpl` is `~/.config/nvim`, pointing at
+  `$DOTFILES/nvim`. Files added, edited or deleted through a link are
+  changes in the repo.
+- **Copies, for single files.** Every other file under `home/` is copied to
+  the matching path: `home/dot_bashrc` to `~/.bashrc`,
+  `home/dot_local/bin/executable_herdr-split` to `~/.local/bin/herdr-split`
+  (`dot_` becomes a leading `.`, `executable_` sets the execute bit). Edit
+  either side: `dotfiles-sync` copies edits made in the home directory back
+  into `home/` with `chezmoi re-add`.
+- The module sections below name each link and copy. `home/.chezmoiignore`
+  leaves out the ones that don't apply to this OS or to the answers above.
 - **Created once.** `~/.bashrc.local` and `~/.bash_profile`, only if missing.
 - **Scripts** in `home/.chezmoiscripts/`. Each reruns when its input changes:
   back up real files at link paths, set the `homepath` git filter, copy the
   fonts, install the Helium policy (asks for sudo), enable the sync timer.
 
-To add a config: put it in the repo, add a `symlink_<name>.tmpl` under `home/`
-whose one line is `{{ .chezmoi.workingTree }}/<path in repo>`, and run
-`chezmoi apply`. For a file that must differ per machine, add it under `home/`
-as a chezmoi template instead; chezmoi then writes a copy, and edits go in the
-template.
+To add a single file, run `chezmoi add <path>`. To add a folder, put it in
+the repo, add a `symlink_<name>.tmpl` under `home/` whose one line is
+`{{ .chezmoi.workingTree }}/<path in repo>`, and run `chezmoi apply`. For a
+file that must differ per machine, make it a chezmoi template
+(`chezmoi chattr +template <path>`); edits to a template go in `home/`,
+because `chezmoi re-add` skips templates.
 
 ### Sync
 
-`dotfiles-sync` (linked to `~/.local/bin`, source in `sync/`) keeps a machine
-and GitHub in step. On Linux, `dotfiles-sync.timer` runs it every 10 minutes.
+`dotfiles-sync` (`home/dot_local/bin/executable_dotfiles-sync`, copied to
+`~/.local/bin`) keeps a machine and GitHub in step. On Linux, `dotfiles-sync.timer` runs it every 10 minutes.
 Each run:
 
-1. Commits edits in `$DOTFILES` once every changed file has been untouched
-   for five minutes. The commit message is `Sync from <host>: <files>`. To
+1. Copies edits made to copied files (`~/.bashrc`, ...) back into the repo,
+   then commits edits in `$DOTFILES` once every changed file has been
+   untouched for five minutes. The commit message is `Sync from <host>: <files>`. To
    write your own message, commit before the timer does.
 2. Rebases onto `origin/main` and pushes.
 3. Runs `chezmoi apply`.
 
 It skips the run while the repo is on another branch or mid-rebase. It stops
-and sends one desktop notification when edits conflict, when a new file's
+and sends one desktop notification when edits conflict (fix with
+`git -C $DOTFILES pull --rebase`, then `chezmoi apply`), when a new file's
 name looks like a secret (`.env`, `*.pem`, `id_ed25519`, ...), or when
 `chezmoi apply` needs a terminal (the Helium policy script needs sudo). The
 repo is public, and everything else in it is pushed without review.
@@ -165,7 +176,7 @@ silently breaks them.
 
 **PowerShell profile (instead of bash).** Ask the user before editing
 `$PROFILE` (create it if missing; back it up if it exists). Mirror what
-`bash/.bashrc` does:
+`home/dot_bashrc` does:
 
 ```powershell
 $env:EDITOR = 'nvim'
@@ -220,17 +231,17 @@ Apps that are already open must be restarted to see the fonts.
 ### ✅ bash (main shell)
 Packages: bash, starship, fzf, gawk (fzf-tab-completion prefers it).
 
-chezmoi links:
+chezmoi copies (sources are under `$DOTFILES/home/`):
 
 | Source | Target |
 |---|---|
-| `$DOTFILES/bash/.bashrc` | `~/.bashrc` (aliases, key bindings, starship, zoxide, mise, fzf tab completion) |
-| `$DOTFILES/bash/starship.toml` | `~/.config/starship.toml` |
+| `dot_bashrc` | `~/.bashrc` (aliases, key bindings, starship, zoxide, mise, fzf tab completion) |
+| `dot_config/starship.toml` | `~/.config/starship.toml` |
+| `dot_config/bash/*.sh` | `~/.config/bash/` (completion scripts that `.bashrc` sources) |
 
-`bash/fzf-bash-completion.sh` is a vendored copy of
+`fzf-bash-completion.sh` is a vendored copy of
 [lincheney/fzf-tab-completion](https://github.com/lincheney/fzf-tab-completion)'s
-bash script. `.bashrc` sources it from the repo (it follows its own symlink),
-so it needs no link of its own.
+bash script.
 
 Then:
 - chezmoi creates `~/.bash_profile` if it's missing. If one already exists,
@@ -246,17 +257,16 @@ Then:
 
   ```sh
   source <(curl -sSfL https://github.com/HalFrgrd/flyline/releases/latest/download/install.sh)
-  git -C "$DOTFILES" checkout -- bash/.bashrc
+  chezmoi apply --force ~/.bashrc
   ```
 
-  The installer appends its own `enable flyline` line to `~/.bashrc`, which is
-  the repo file through the link. `.bashrc` already loads flyline, so the
-  `checkout` throws that line away. Run it straight after the installer, so
-  the sync timer doesn't commit the line. Don't move it to `~/.bashrc.local`
-  either.
+  The installer appends its own `enable flyline` line to `~/.bashrc`.
+  `.bashrc` already loads flyline, so the `apply` writes the repo's copy back
+  over it. Run it straight after the installer, so the sync timer doesn't
+  copy the line into the repo. Don't move it to `~/.bashrc.local` either.
 - Check: `bash -ic 'echo ok'` prints `ok` with no errors.
 
-**Windows:** chezmoi skips `.bashrc` and links the starship config at
+**Windows:** chezmoi skips `.bashrc` and copies the starship config to
 `$env:USERPROFILE\.config\starship.toml`, which is where starship looks on
 Windows. Set up the PowerShell profile from [Windows](#windows).
 
@@ -311,18 +321,19 @@ or bind `mod.open:sessionizer`. Its search roots and startup tabs are edited
 in the dialog's Settings. See `herdr/gui-sessionizer/README.md`.
 
 ### ✅ herdr (terminal workspace manager, TUI)
-Install herdr from https://herdr.dev (see its install page). chezmoi links
+Install herdr from https://herdr.dev (see its install page). chezmoi places
 each file individually, because `~/.config/herdr` also holds live server state
-and must stay a real directory:
+and must stay a real directory. `config.toml` is a link, because herdr plugins
+write to it; the rest are copies from `$DOTFILES/home/`:
 
 | Source | Target |
 |---|---|
-| `$DOTFILES/herdr/config.toml` | `~/.config/herdr/config.toml` |
-| `$DOTFILES/herdr/herdr-sessionizer.conf` | `~/.config/herdr/herdr-sessionizer.conf` |
-| `$DOTFILES/herdr/herdr-sessionizer` | `~/.local/bin/herdr-sessionizer` |
-| `$DOTFILES/herdr/herdr-space-numbers` | `~/.local/bin/herdr-space-numbers` |
-| `$DOTFILES/herdr/herdr-space-jumper` | `~/.local/bin/herdr-space-jumper` |
-| `$DOTFILES/herdr/herdr-split` | `~/.local/bin/herdr-split` |
+| `$DOTFILES/herdr/config.toml` (link) | `~/.config/herdr/config.toml` |
+| `dot_config/herdr/herdr-sessionizer.conf` | `~/.config/herdr/herdr-sessionizer.conf` |
+| `dot_local/bin/executable_herdr-sessionizer` | `~/.local/bin/herdr-sessionizer` |
+| `dot_local/bin/executable_herdr-space-numbers` | `~/.local/bin/herdr-space-numbers` |
+| `dot_local/bin/executable_herdr-space-jumper` | `~/.local/bin/herdr-space-jumper` |
+| `dot_local/bin/executable_herdr-split` | `~/.local/bin/herdr-split` |
 
 Install the plugins used by the Neovim and lazygit keybindings (review their
 source before approving installation; plugins run commands as your user):
@@ -451,7 +462,7 @@ link them. Ask the user before linking them.
 
 ## Package names
 - Debian/Ubuntu: `fd` is `fd-find` (binary `fdfind`), `bat` is binary `batcat`.
-  `bash/.bashrc` aliases `fd=fdfind` and `bat=batcat` only when `fd`/`bat`
+  `home/dot_bashrc` aliases `fd=fdfind` and `bat=batcat` only when `fd`/`bat`
   aren't on `PATH`, so other distros are unaffected.
 - eza, lazygit, starship, ghostty, yazi and a recent neovim may be missing or
   old in apt/dnf repos. Use the upstream install method (release binary,

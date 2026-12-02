@@ -1,4 +1,4 @@
-# Shared bash config (tracked in ~/dotfiles/bash/.bashrc, linked to ~/.bashrc).
+# Shared bash config (home/dot_bashrc in the dotfiles repo; chezmoi copies it to ~/.bashrc).
 # Put anything specific to one machine in ~/.bashrc.local (not in git).
 # PATH and exports live in ~/.shellenv.
 
@@ -9,8 +9,8 @@ case ":$PATH:" in *":$HOME/go/bin:"*) ;; *) PATH="$HOME/go/bin:$PATH" ;; esac
 # Everything below is for interactive shells only.
 [[ $- == *i* ]] || return
 
-# Folder this file really lives in (follows the ~/.bashrc symlink).
-_dotbash="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+# Folder chezmoi copies the completion scripts to.
+_dotbash="$HOME/.config/bash"
 
 [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
 

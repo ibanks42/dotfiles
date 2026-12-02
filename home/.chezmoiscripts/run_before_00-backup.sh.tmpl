@@ -1,22 +1,43 @@
 {{ if ne .chezmoi.os "windows" -}}
 #!/usr/bin/env bash
-# chezmoi replaces whatever sits at a link's path, including a whole folder.
-# This runs first and moves any real file or folder found at one of those
-# paths to ~/.backup/dotfiles/<time>/, keeping its path under home.
+# chezmoi replaces whatever sits at a managed path, including a whole folder
+# at a link's path. This runs first and moves files it would replace to
+# ~/.backup/dotfiles/<time>/, keeping their path under home:
+#   - link paths: any real file or folder found there
+#   - copied files: a file that differs from the repo's, the first time this
+#     machine sees that path (later differences are updates from the repo)
 set -euo pipefail
 stamp="$(date +%Y%m%d-%H%M%S)"
-backup() {
-  local target="$HOME/$1" dest="$HOME/.backup/dotfiles/$stamp/$1"
-  if [ -e "$target" ] && [ ! -L "$target" ]; then
-    mkdir -p "$(dirname "$dest")"
-    mv "$target" "$dest"
-    echo "Backed up ~/$1 to $dest"
-  fi
+state="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles-sync"
+mkdir -p "$state"
+touch "$state/seen-files"
+
+move() {
+  local dest="$HOME/.backup/dotfiles/$stamp/$1"
+  mkdir -p "$(dirname "$dest")"
+  mv "$HOME/$1" "$dest"
+  echo "Backed up ~/$1 to $dest"
 }
-{{ range glob (joinPath .chezmoi.sourceDir "**/symlink_*") -}}
-{{ $target := . | trimPrefix (print $.chezmoi.sourceDir "/") | trimSuffix ".tmpl" | replaceAllRegex "(^|/)symlink_" "${1}" | replaceAllRegex "(^|/)dot_" "${1}." -}}
-{{ if not (or (hasPrefix "AppData/" $target) (and (not $.antigravity) (hasPrefix ".gemini/config/" $target) (ne $target ".gemini/config/plugins/global-rules")) (and (not $.desktop) (or (eq $target ".config/ghostty") (hasPrefix ".config/zed/" $target)))) -}}
-backup {{ $target | quote }}
+backup_link() {
+  if [ -e "$HOME/$1" ] && [ ! -L "$HOME/$1" ]; then move "$1"; fi
+}
+backup_file() {
+  if grep -qxF -- "$1" "$state/seen-files"; then return 0; fi
+  if [ -f "$HOME/$1" ] && [ ! -L "$HOME/$1" ] && ! cmp -s "$HOME/$1" "$2"; then move "$1"; fi
+  printf '%s\n' "$1" >>"$state/seen-files"
+}
+
+{{ range glob (joinPath .chezmoi.sourceDir "**/*") -}}
+{{ $source := . -}}
+{{ $rel := . | trimPrefix (print $.chezmoi.sourceDir "/") -}}
+{{ $name := base $rel -}}
+{{ $target := $rel | trimSuffix ".tmpl" | replaceAllRegex "(^|/)(symlink_|executable_)" "${1}" | replaceAllRegex "(^|/)dot_" "${1}." -}}
+{{ $skipped := or (hasPrefix "AppData/" $target) (and (not $.antigravity) (hasPrefix ".gemini/config/" $target) (ne $target ".gemini/config/plugins/global-rules")) (and (not $.desktop) (or (eq $target ".config/ghostty") (hasPrefix ".config/zed/" $target))) -}}
+{{ if or $skipped (stat $source).isDir (hasPrefix "create_" $name) (hasPrefix "." $rel) (contains "/." $rel) -}}
+{{ else if hasPrefix "symlink_" $name -}}
+backup_link {{ $target | quote }}
+{{ else -}}
+backup_file {{ $target | quote }} {{ $source | quote }}
 {{ end -}}
 {{ end -}}
 {{ end -}}

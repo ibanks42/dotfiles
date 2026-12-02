@@ -2,8 +2,8 @@
 
 ## Installation
 
-[chezmoi](https://chezmoi.io) links the configs into place and runs the setup
-scripts:
+[chezmoi](https://chezmoi.io) puts the configs in place (links for folders,
+copies for single files) and runs the setup scripts:
 
 ```sh
 git clone https://github.com/ibanks42/dotfiles.git ~/dotfiles
