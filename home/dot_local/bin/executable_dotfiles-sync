@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Keeps this machine's dotfiles and the git remote in step:
-#   1. commits local edits once they have been untouched for QUIET_SECONDS
+#   1. copies edits made to chezmoi-managed files in the home directory back
+#      into the repo, then commits repo edits once they have been untouched
+#      for QUIET_SECONDS
 #   2. rebases onto the remote branch and pushes
 #   3. runs `chezmoi apply` so new links appear and changed setup scripts run
 # dotfiles-sync.timer runs it every 10 minutes. Run it by hand to sync now;
@@ -13,8 +15,8 @@ QUIET_SECONDS=300
 BRANCH=main
 [ "${1:-}" = "--now" ] && QUIET_SECONDS=0
 
-# The repo is two levels up from this file's real location (sync/dotfiles-sync).
-repo="$(dirname "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")")"
+command -v chezmoi >/dev/null || { echo "dotfiles-sync: chezmoi isn't on PATH" >&2; exit 1; }
+repo="$(chezmoi execute-template '{{ .chezmoi.workingTree }}')"
 host="$(hostname -s 2>/dev/null || uname -n)"
 state="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles-sync"
 mkdir -p "$state"
@@ -55,6 +57,10 @@ for marker in rebase-merge rebase-apply MERGE_HEAD CHERRY_PICK_HEAD; do
 done
 
 # --- 1. Commit local edits -------------------------------------------------
+# Files chezmoi copied (~/.bashrc, ~/.local/bin/herdr-split, ...) may have been
+# edited in place. re-add writes those edits to the repo; it skips templates.
+chezmoi re-add --no-tty </dev/null || stop "chezmoi re-add failed. Run: chezmoi re-add"
+
 if [ -n "$(git status --porcelain)" ]; then
   now="$(date +%s)"
   while IFS= read -r -d '' entry; do
@@ -86,7 +92,7 @@ fi
 if [ "$(git rev-list --count "HEAD..origin/$BRANCH")" -gt 0 ]; then
   if ! git rebase -q "origin/$BRANCH" >/dev/null 2>&1; then
     git rebase --abort 2>/dev/null
-    stop "local and remote edits conflict. Run: git -C $repo pull --rebase"
+    stop "local and remote edits conflict. Run: git -C $repo pull --rebase && chezmoi apply"
   fi
   echo "dotfiles-sync: pulled new commits"
 fi
@@ -96,12 +102,6 @@ if [ "$(git rev-list --count "origin/$BRANCH..HEAD")" -gt 0 ]; then
 fi
 
 # --- 3. Apply with chezmoi -------------------------------------------------
-if ! command -v chezmoi >/dev/null; then
-  stop "chezmoi isn't on PATH"
-fi
-if [ "$(chezmoi data --format json 2>/dev/null | sed -n 's/.*"workingTree": *"\(.*\)".*/\1/p' | head -n 1)" != "$repo" ]; then
-  stop "chezmoi isn't set up for $repo. Run: chezmoi init --source $repo --apply"
-fi
 if ! chezmoi apply --no-tty </dev/null; then
   stop "chezmoi apply needs you. Run: chezmoi apply"
 fi
