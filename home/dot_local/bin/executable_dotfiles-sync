@@ -5,6 +5,8 @@
 #      for QUIET_SECONDS
 #   2. rebases onto the remote branch and pushes
 #   3. runs `chezmoi apply` so new links appear and changed setup scripts run
+# Before 1 and after 3 it runs helium-settings, which syncs Helium browser
+# settings through helium/settings.json.
 # dotfiles-sync.timer runs it every 10 minutes. Run it by hand to sync now;
 # `dotfiles-sync --now` also skips the quiet period.
 set -uo pipefail
@@ -61,6 +63,14 @@ done
 # edited in place. re-add writes those edits to the repo; it skips templates.
 chezmoi re-add --no-tty </dev/null || stop "chezmoi re-add failed. Run: chezmoi re-add"
 
+# Helium settings changed on this machine go into helium/settings.json.
+sync_helium() {
+  if command -v helium-settings >/dev/null && command -v helium >/dev/null; then
+    helium-settings sync || stop "helium-settings failed. Run: helium-settings sync"
+  fi
+}
+sync_helium
+
 if [ -n "$(git status --porcelain)" ]; then
   now="$(date +%s)"
   while IFS= read -r -d '' entry; do
@@ -70,6 +80,8 @@ if [ -n "$(git status --porcelain)" ]; then
       '(^|/)(\.env(\..*)?|\.netrc|id_(rsa|dsa|ecdsa|ed25519)[^/]*|[^/]*\.(pem|key|p12|pfx|kdbx)|[^/]*(secret|credential|token)[^/]*)$'; then
       stop "new file $path looks like a secret. Commit it by hand or add it to .gitignore."
     fi
+    # helium-settings writes this file itself; it is never mid-edit.
+    [ "$path" = "helium/settings.json" ] && continue
     if [ -e "$path" ] && [ $((now - $(stat -c %Y "$path" 2>/dev/null || stat -f %m "$path"))) -lt "$QUIET_SECONDS" ]; then
       skip "$path changed in the last $QUIET_SECONDS seconds, waiting"
     fi
@@ -105,5 +117,8 @@ fi
 if ! chezmoi apply --no-tty </dev/null; then
   stop "chezmoi apply needs you. Run: chezmoi apply"
 fi
+
+# Settings other machines sent arrive with the pull; apply them if Helium is closed.
+sync_helium
 
 rm -f "$state/last-message"
