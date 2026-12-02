@@ -1,0 +1,221 @@
+#!/usr/bin/env python3
+"""Syncs Helium browser settings between machines through the dotfiles repo.
+
+Helium keeps its settings in two JSON files in its profile folder
+("Default/Preferences" and "Local State"). `helium-settings sync` compares
+three views of the settings named in helium/sync-keys.txt:
+
+  local   what this machine's Helium has now
+  base    what this machine had after its last sync (~/.local/state)
+  shared  helium/settings.json in the dotfiles repo
+
+A setting that differs between local and base was changed on this machine, so
+it is written to shared. Every other difference between shared and local came
+from another machine, so it is written into Helium's files. Helium rewrites
+those files when it exits, so that second step waits until Helium is closed;
+the ~/.local/bin/helium launcher runs it before each start.
+
+dotfiles-sync calls this before committing and after pulling.
+"""
+
+import json
+import os
+import re
+import sys
+import tempfile
+from pathlib import Path
+
+HOME = Path.home()
+PROFILE = Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config")) / "net.imput.helium"
+STATE = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state")) / "dotfiles-sync"
+BASE_FILE = STATE / "helium-settings-base.json"
+SETTINGS_FILES = ("Default/Preferences", "Local State")
+
+
+def repo_dir():
+    """The dotfiles repo, read from chezmoi's config (sourceDir)."""
+    config = Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config")) / "chezmoi/chezmoi.toml"
+    match = re.search(r'^sourceDir\s*=\s*"(.*)"', config.read_text(), re.M)
+    if not match:
+        sys.exit(f"helium-settings: no sourceDir in {config}")
+    return Path(match.group(1))
+
+
+def read_keys(path):
+    """sync-keys.txt: '<file> | <key or prefix ending in .>' per line."""
+    keys = {name: [] for name in SETTINGS_FILES}
+    for line in path.read_text().splitlines():
+        line = line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        name, _, key = (part.strip() for part in line.partition("|"))
+        if name not in keys or not key:
+            sys.exit(f"helium-settings: bad line in {path}: {line!r}")
+        keys[name].append(key)
+    return keys
+
+
+def wanted(key, patterns):
+    """A pattern ending in '.' matches everything under it; '!' excludes."""
+    keep = False
+    for pattern in patterns:
+        exclude = pattern.startswith("!")
+        pattern = pattern.lstrip("!")
+        if key == pattern or (pattern.endswith(".") and key.startswith(pattern)):
+            keep = not exclude
+    return keep
+
+
+def flatten(node, prefix=""):
+    """{'a': {'b': 1}} -> {'a.b': 1}. Lists and empty dicts are values.
+    A dot inside a key (site names such as discord.com) is written as '\\.'."""
+    flat = {}
+    for key, value in node.items():
+        escaped = key.replace("\\", "\\\\").replace(".", "\\.")
+        path = f"{prefix}.{escaped}" if prefix else escaped
+        if isinstance(value, dict) and value:
+            flat.update(flatten(value, path))
+        else:
+            flat[path] = value
+    return flat
+
+
+def segments(dotted):
+    """Splits a flattened key on dots that aren't escaped."""
+    parts = re.split(r"(?<!\\)\.", dotted)
+    return [part.replace("\\.", ".").replace("\\\\", "\\") for part in parts]
+
+
+def set_key(tree, dotted, value):
+    *parents, leaf = segments(dotted)
+    node = tree
+    for part in parents:
+        if not isinstance(node.get(part), dict):
+            node[part] = {}
+        node = node[part]
+    node[leaf] = value
+
+
+def delete_key(tree, dotted):
+    *parents, leaf = segments(dotted)
+    node = tree
+    for part in parents:
+        node = node.get(part)
+        if not isinstance(node, dict):
+            return
+    node.pop(leaf, None)
+
+
+def helium_running():
+    """Helium holds <profile>/SingletonLock, a link named '<host>-<pid>'."""
+    try:
+        pid = os.readlink(PROFILE / "SingletonLock").rsplit("-", 1)[1]
+    except (OSError, IndexError):
+        return False
+    return Path(f"/proc/{pid}").exists()
+
+
+def load(path, default):
+    try:
+        return json.loads(path.read_text())
+    except FileNotFoundError:
+        return default
+
+
+def write_json(path, data, **kwargs):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".")
+    with os.fdopen(fd, "w") as handle:
+        json.dump(data, handle, **kwargs)
+    os.replace(tmp, path)
+
+
+def sync():
+    if not (PROFILE / "Default/Preferences").exists():
+        return  # Helium hasn't been run on this machine yet.
+    repo = repo_dir()
+    shared_file = repo / "helium/settings.json"
+    patterns = read_keys(repo / "helium/sync-keys.txt")
+
+    trees = {name: load(PROFILE / name, {}) for name in SETTINGS_FILES}
+    local = {
+        name: {k: v for k, v in flatten(trees[name]).items() if wanted(k, patterns[name])}
+        for name in SETTINGS_FILES
+    }
+    shared = load(shared_file, None)
+    first_machine = shared is None
+    shared = shared or {}
+    base = load(BASE_FILE, None)
+    # A machine joining an existing setup takes the shared settings as they
+    # are; only the first machine seeds them from its own.
+    joining = base is None and not first_machine
+    base = base or {}
+    running = helium_running()
+    exported = imported = pending = 0
+
+    for name in SETTINGS_FILES:
+        mine, theirs = local[name], shared.setdefault(name, {})
+        last = base.setdefault(name, {})
+        missing = object()
+
+        if not joining:
+            for key in set(mine) | set(last):
+                if not wanted(key, patterns[name]):
+                    last.pop(key, None)
+                    continue
+                if mine.get(key, missing) != last.get(key, missing):
+                    if key in mine:
+                        theirs[key] = mine[key]
+                    else:
+                        theirs.pop(key, None)
+                    exported += 1
+        for key in [k for k in theirs if not wanted(k, patterns[name])]:
+            del theirs[key]
+
+        incoming = [k for k in set(mine) | set(theirs) if mine.get(k, missing) != theirs.get(k, missing)]
+        if incoming and running:
+            pending += len(incoming)
+            # Keep base at the local value for these, so the next run still
+            # sees them as unchanged here and takes the shared value.
+            last.clear()
+            last.update({k: v for k, v in theirs.items() if k not in incoming})
+            last.update({k: mine[k] for k in incoming if k in mine})
+            continue
+        for key in incoming:
+            if key in theirs:
+                set_key(trees[name], key, theirs[key])
+            else:
+                delete_key(trees[name], key)
+        if incoming:
+            write_json(PROFILE / name, trees[name], separators=(",", ":"))
+            imported += len(incoming)
+        last.clear()
+        last.update(theirs)
+
+    if exported or first_machine:
+        write_json(shared_file, shared, indent=2, sort_keys=True)
+    write_json(BASE_FILE, base, indent=2, sort_keys=True)
+    if exported or imported or pending:
+        print(
+            f"helium-settings: {exported} sent to the repo, {imported} applied here"
+            + (f", {pending} waiting for Helium to close" if pending else "")
+        )
+
+
+def show():
+    patterns = read_keys(repo_dir() / "helium/sync-keys.txt")
+    for name in SETTINGS_FILES:
+        print(f"# {name}")
+        for key, value in sorted(flatten(load(PROFILE / name, {})).items()):
+            if wanted(key, patterns[name]):
+                print(f"{key} = {json.dumps(value)}")
+
+
+if __name__ == "__main__":
+    command = sys.argv[1] if len(sys.argv) > 1 else "sync"
+    if command == "sync":
+        sync()
+    elif command == "show":
+        show()
+    else:
+        sys.exit("usage: helium-settings [sync|show]")

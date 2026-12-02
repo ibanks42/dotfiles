@@ -1,0 +1,56 @@
+# Helium settings that helium-settings keeps the same on every machine.
+# Format: <settings file> | <key>
+# A key ending in "." covers everything under it. "!" in front excludes.
+# `helium-settings show` prints the current values these match.
+# To find the key for a setting: change it in Helium, wait ten seconds, and
+# look for what changed in ~/.config/net.imput.helium/Default/Preferences.
+
+# Helium's own interface options (tab layout, toolbar buttons, privacy toggles)
+Default/Preferences | helium.
+Default/Preferences | !helium.private_sync.
+Default/Preferences | !helium.browser.default_browser_infobar_rejected
+Local State         | helium.browser.ui_density
+
+# Bookmark bar and toolbar
+Default/Preferences | bookmark_bar.show_on_all_tabs
+Default/Preferences | bookmark_bar.show_tab_groups
+Default/Preferences | bookmark_bar.show_apps_shortcut
+Default/Preferences | browser.show_home_button
+Default/Preferences | browser.pin_split_tab_button
+Default/Preferences | side_panel.is_right_aligned
+
+# Theme colour
+Default/Preferences | browser.theme.
+
+# Default search engine and suggestions
+Default/Preferences | default_search_provider.guid
+Default/Preferences | default_search_provider_data.
+Default/Preferences | search.suggest_enabled
+
+# Startup and home page
+Default/Preferences | homepage
+Default/Preferences | homepage_is_newtabpage
+Default/Preferences | session.restore_on_startup
+Default/Preferences | session.startup_urls
+
+# Privacy
+Default/Preferences | enable_do_not_track
+Default/Preferences | profile.cookie_controls_mode
+Default/Preferences | profile.block_third_party_cookies
+Default/Preferences | profile.default_content_setting_values.
+Default/Preferences | !profile.default_content_setting_values.has_migrated_local_network_access
+Default/Preferences | dns_over_https.
+Default/Preferences | safebrowsing.enabled
+Default/Preferences | safebrowsing.enhanced
+
+# Passwords, autofill, translate, downloads
+Default/Preferences | credentials_enable_service
+Default/Preferences | credentials_enable_autosignin
+Default/Preferences | autofill.profile_enabled
+Default/Preferences | autofill.credit_card_enabled
+Default/Preferences | translate.enabled
+Default/Preferences | download.prompt_for_download
+
+# Memory saver and tabs that are never discarded
+Default/Preferences | performance_tuning.
+Local State         | performance_tuning.

@@ -1,0 +1,6 @@
+#!/bin/sh
+# Launcher that sits ahead of /usr/bin/helium on PATH. Before Helium starts,
+# it applies settings that other machines sent through the dotfiles repo
+# (helium-settings can only write them while Helium is closed).
+"$HOME/.local/bin/helium-settings" sync >/dev/null 2>&1 || true
+exec /usr/bin/helium "$@"

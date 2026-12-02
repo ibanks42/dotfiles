@@ -439,6 +439,26 @@ Helium's proxy (`https://services.helium.imput.net/ext/`): with Google's
 update URL, Helium's request gets a "no update" answer and nothing installs.
 Check with `chrome://policy` in Helium.
 
+Settings sync the same way as the rest of the repo. `helium-settings`
+(copied to `~/.local/bin`, Linux) reads the settings listed in
+`helium/sync-keys.txt` from Helium's profile and keeps them equal to
+`helium/settings.json`:
+
+- A setting changed on this machine is written to `settings.json`, and
+  `dotfiles-sync` pushes it.
+- A setting changed on another machine is written into Helium's profile.
+  Helium rewrites its settings files when it exits, so this only happens
+  while Helium is closed. `~/.local/bin/helium` is a launcher ahead of
+  `/usr/bin/helium` on `PATH` that does it before each start, so a machine
+  picks up other machines' changes the next time Helium is restarted.
+- The first time a machine runs it, the machine takes the shared settings
+  and drops its own values for the listed keys.
+
+Install order on a new machine: open Helium once and close it (the profile
+must exist), then run `helium-settings sync` and start Helium again.
+`helium-settings show` prints the synced settings and their values. To sync
+another setting, add its key to `helium/sync-keys.txt`.
+
 ### Apps (off by default)
 - Bitwarden: rbw, bitwarden-cli
 - Vivaldi (+ ffmpeg codecs), Steam (on Arch, needs `multilib`), Spotify, Dolphin
