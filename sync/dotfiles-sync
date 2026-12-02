@@ -2,7 +2,7 @@
 # Keeps this machine's dotfiles and the git remote in step:
 #   1. commits local edits once they have been untouched for QUIET_SECONDS
 #   2. rebases onto the remote branch and pushes
-#   3. runs `chezmoi apply` so new links and files appear
+#   3. runs `chezmoi apply` so new links appear and changed setup scripts run
 # dotfiles-sync.timer runs it every 10 minutes. Run it by hand to sync now;
 # `dotfiles-sync --now` also skips the quiet period.
 set -uo pipefail
@@ -102,13 +102,8 @@ fi
 if [ "$(chezmoi data --format json 2>/dev/null | sed -n 's/.*"workingTree": *"\(.*\)".*/\1/p' | head -n 1)" != "$repo" ]; then
   stop "chezmoi isn't set up for $repo. Run: chezmoi init --source $repo --apply"
 fi
-# Scripts wait for a manual `chezmoi apply`, because some of them need sudo.
-if ! chezmoi apply --no-tty --exclude=scripts </dev/null; then
-  stop "chezmoi apply failed. Run: chezmoi apply"
-fi
-if [ -n "$(chezmoi status --include=scripts 2>/dev/null)" ]; then
-  notify normal "A setup script changed. Run: chezmoi apply"
-  exit 0
+if ! chezmoi apply --no-tty </dev/null; then
+  stop "chezmoi apply needs you. Run: chezmoi apply"
 fi
 
 rm -f "$state/last-message"

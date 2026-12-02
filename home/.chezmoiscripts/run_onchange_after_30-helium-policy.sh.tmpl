@@ -7,6 +7,10 @@ set -euo pipefail
 src={{ joinPath .chezmoi.workingTree "helium/extensions.json" | quote }}
 dest=/etc/chromium/policies/managed/helium-extensions.json
 if cmp -s "$src" "$dest"; then exit 0; fi
+if [ ! -t 0 ] && ! sudo -n true 2>/dev/null; then
+  echo "Helium policy changed. Run 'chezmoi apply' in a terminal to install it (needs sudo)." >&2
+  exit 1
+fi
 echo "Installing Helium policy to $dest (needs sudo)"
 sudo install -Dm644 "$src" "$dest"
 {{ end -}}

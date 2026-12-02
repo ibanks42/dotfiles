@@ -1,0 +1,22 @@
+{{ if ne .chezmoi.os "windows" -}}
+#!/usr/bin/env bash
+# chezmoi replaces whatever sits at a link's path, including a whole folder.
+# This runs first and moves any real file or folder found at one of those
+# paths to ~/.backup/dotfiles/<time>/, keeping its path under home.
+set -euo pipefail
+stamp="$(date +%Y%m%d-%H%M%S)"
+backup() {
+  local target="$HOME/$1" dest="$HOME/.backup/dotfiles/$stamp/$1"
+  if [ -e "$target" ] && [ ! -L "$target" ]; then
+    mkdir -p "$(dirname "$dest")"
+    mv "$target" "$dest"
+    echo "Backed up ~/$1 to $dest"
+  fi
+}
+{{ range glob (joinPath .chezmoi.sourceDir "**/symlink_*") -}}
+{{ $target := . | trimPrefix (print $.chezmoi.sourceDir "/") | trimSuffix ".tmpl" | replaceAllRegex "(^|/)symlink_" "${1}" | replaceAllRegex "(^|/)dot_" "${1}." -}}
+{{ if not (or (hasPrefix "AppData/" $target) (and (not $.antigravity) (hasPrefix ".gemini/config/" $target) (ne $target ".gemini/config/plugins/global-rules")) (and (not $.desktop) (or (eq $target ".config/ghostty") (hasPrefix ".config/zed/" $target)))) -}}
+backup {{ $target | quote }}
+{{ end -}}
+{{ end -}}
+{{ end -}}

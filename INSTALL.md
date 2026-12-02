@@ -1,8 +1,10 @@
 # Installing these dotfiles (instructions for an agent)
 
 This file tells a coding agent (Claude Code, pi, Codex, and so on) how to set up
-these dotfiles on a machine. The repo has no installer script. You, the agent,
-do the install by following these steps and adapting them to the machine.
+these dotfiles on a machine. [chezmoi](https://chezmoi.io) creates the config
+links and runs the setup scripts (see [chezmoi](#chezmoi)). You, the agent,
+install the packages, run chezmoi, and do the steps chezmoi doesn't cover,
+adapting them to the machine.
 
 Linux and macOS are the main platforms. Windows is supported for a subset of
 modules; read [Windows](#windows) before you start there. Each module below
@@ -13,15 +15,19 @@ says what changes on Windows, or that it doesn't apply.
 1. **Ask before you change anything.** Show the user the list of modules below
    and ask which ones to install. Defaults are marked ✅. On Windows, show only
    the modules that apply there.
-2. **Back up before you replace.** If a target path already exists and is not
-   already a link to this repo, move it to
-   `~/.backup/dotfiles/<YYYYMMDD-HHMMSS>/<same relative path>` first. Never
-   delete user files. (Windows: `~` is `%USERPROFILE%`.)
-3. **Link, don't copy.** Configs are symlinks into the repo
-   (`ln -sfn <repo path> <target>`), so edits land in git. The exceptions are
-   fonts (copied), `~/.bashrc.local` (created, never linked) and anything
-   installed by its own installer script. Windows linking is described in
-   [Windows](#windows).
+2. **Back up before you replace.** chezmoi replaces whatever sits at a link's
+   path, including a whole folder. On Linux and macOS its first script moves
+   any real file or folder it finds there to
+   `~/.backup/dotfiles/<YYYYMMDD-HHMMSS>/<same relative path>`. On Windows
+   that script doesn't run: run `chezmoi status` before the first
+   `chezmoi apply` and move every path marked `M` to
+   `%USERPROFILE%\.backup\dotfiles\<YYYYMMDD-HHMMSS>\` yourself. Never delete
+   user files.
+3. **Link, don't copy.** Configs are symlinks into the repo, so edits land in
+   git. chezmoi makes them; don't run `ln -s` by hand for anything listed
+   under [chezmoi](#chezmoi). The exceptions are fonts (copied),
+   `~/.bashrc.local` (created, never linked) and anything installed by its
+   own installer script.
 4. **Detect the OS and package manager.** Don't assume Arch. Use `pacman`/`paru`,
    `dnf`, `apt` or `brew` as appropriate (`winget`, falling back to `scoop`, on
    Windows), and tell the user about any package that isn't available (see
@@ -34,16 +40,78 @@ says what changes on Windows, or that it doesn't apply.
 6. **Finish with a summary**: what you installed, what you linked, what you
    backed up, and any manual steps left for the user.
 
-`$DOTFILES` below means the repo checkout, normally `~/dotfiles`:
+`$DOTFILES` below means the repo checkout, normally `~/dotfiles`.
 
-```sh
-git clone https://github.com/ibanks42/dotfiles.git ~/dotfiles
-git -C ~/dotfiles submodule update --init --recursive   # fonts submodule
-```
+## chezmoi
 
-On Windows, install Git first (`winget install --exact --id Git.Git`), then run
-the same two commands in PowerShell; `~/dotfiles` becomes
-`$env:USERPROFILE\dotfiles`.
+Install the packages for the modules the user picked first, because chezmoi
+checks which programs exist (Helium, systemd) when it decides what to set up.
+Then:
+
+1. Install chezmoi: `mise use --global chezmoi@latest`, or the package manager
+   (`dnf install chezmoi`, `pacman -S chezmoi`, `brew install chezmoi`,
+   `winget install --exact --id twpayne.chezmoi`).
+2. Sign in to GitHub (`gh auth login`, then `gh auth setup-git`). The fonts
+   submodule is a private repo, and the sync timer pushes to this one.
+3. Clone and apply:
+
+   ```sh
+   git clone https://github.com/ibanks42/dotfiles.git ~/dotfiles
+   chezmoi init --source ~/dotfiles --apply
+   ```
+
+   On Windows, install Git first (`winget install --exact --id Git.Git`) and
+   run the same commands in PowerShell.
+
+`chezmoi init` asks two questions and stores the answers in
+`~/.config/chezmoi/chezmoi.toml`. To answer them without a prompt, pass
+`--promptBool "desktop machine=true,antigravity config=false"`.
+
+| Question | Yes means |
+|---|---|
+| desktop machine | The user sits at this machine. Adds the fonts, the Ghostty and Zed theme links, and the Helium policy. |
+| antigravity config | Links the Antigravity (`agy`) config files into `~/.gemini/config`. |
+
+What `chezmoi apply` does:
+
+- **Links.** Every `symlink_*.tmpl` file under `home/` becomes a link into the
+  repo. `home/dot_config/symlink_nvim.tmpl` is `~/.config/nvim`, pointing at
+  `$DOTFILES/nvim`. The module sections below name each link.
+  `home/.chezmoiignore` leaves out the ones that don't apply to this OS or to
+  the answers above.
+- **Created once.** `~/.bashrc.local` and `~/.bash_profile`, only if missing.
+- **Scripts** in `home/.chezmoiscripts/`. Each reruns when its input changes:
+  back up real files at link paths, set the `homepath` git filter, copy the
+  fonts, install the Helium policy (asks for sudo), enable the sync timer.
+
+To add a config: put it in the repo, add a `symlink_<name>.tmpl` under `home/`
+whose one line is `{{ .chezmoi.workingTree }}/<path in repo>`, and run
+`chezmoi apply`. For a file that must differ per machine, add it under `home/`
+as a chezmoi template instead; chezmoi then writes a copy, and edits go in the
+template.
+
+### Sync
+
+`dotfiles-sync` (linked to `~/.local/bin`, source in `sync/`) keeps a machine
+and GitHub in step. On Linux, `dotfiles-sync.timer` runs it every 10 minutes.
+Each run:
+
+1. Commits edits in `$DOTFILES` once every changed file has been untouched
+   for five minutes. The commit message is `Sync from <host>: <files>`. To
+   write your own message, commit before the timer does.
+2. Rebases onto `origin/main` and pushes.
+3. Runs `chezmoi apply`.
+
+It skips the run while the repo is on another branch or mid-rebase. It stops
+and sends one desktop notification when edits conflict, when a new file's
+name looks like a secret (`.env`, `*.pem`, `id_ed25519`, ...), or when
+`chezmoi apply` needs a terminal (the Helium policy script needs sudo). The
+repo is public, and everything else in it is pushed without review.
+
+`dotfiles-sync --now` syncs immediately. `systemctl --user list-timers
+dotfiles-sync.timer` shows the next run, and `journalctl --user -u
+dotfiles-sync` shows past ones. macOS and Windows have no timer yet: run
+`dotfiles-sync --now` (macOS) or `git pull` and `chezmoi apply` (Windows).
 
 ## Windows
 
@@ -75,20 +143,20 @@ and tell the user. IDs used in this file:
 winget changes `PATH` only for new shells. Open a new terminal after
 installing, or the tools won't be found.
 
-**Linking.** Windows has no `ln -s` in PowerShell:
+**Linking.** chezmoi makes symbolic links on Windows too, which needs
+Developer Mode (Settings → System → For developers) or an elevated shell.
+Check `(Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock).AllowDevelopmentWithoutDevLicense`;
+`1` means Developer Mode is on. If it's off, ask the user to enable it before
+running `chezmoi apply`. The chezmoi layout has only been run on Linux so
+far, so check each link afterwards with `(Get-Item <target>).Target` and
+report any that are missing.
 
-- **Directories**: use a junction. It needs no admin rights:
-  `New-Item -ItemType Junction -Path <target> -Target <repo dir>`.
-- **Files**: use a symbolic link,
-  `New-Item -ItemType SymbolicLink -Path <target> -Target <repo file>`. This
-  needs Developer Mode (Settings → System → For developers) or an elevated
-  shell. Check `(Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock).AllowDevelopmentWithoutDevLicense`;
-  `1` means Developer Mode is on. If it's off, ask the user to enable it.
-  Don't fall back to hard links: git replaces files on checkout, which
-  silently breaks them. If links can't be made, copy the file and tell the
-  user it won't follow the repo.
-- A target that already points at the right repo path counts as "already
-  linked": check with `(Get-Item <target>).Target`.
+For the few links this file still asks you to make by hand, use
+`New-Item -ItemType Junction -Path <target> -Target <repo dir>` for a
+directory (no admin rights needed) and
+`New-Item -ItemType SymbolicLink -Path <target> -Target <repo file>` for a
+file. Don't fall back to hard links: git replaces files on checkout, which
+silently breaks them.
 
 **`~/.local/bin`.** Several modules put commands there. Create
 `$env:USERPROFILE\.local\bin` and add it to the *user* `PATH`:
@@ -129,10 +197,9 @@ later; wget, unzip and xz aren't needed. Install the rest from the winget
 table. The C toolchain is zig (see Neovim).
 
 ### ✅ Fonts
-Copy every font file in `$DOTFILES/fonts` (a git submodule) into
-`~/.local/share/fonts/`, then run `fc-cache -f`. Only needed on machines that
-draw text (the machine the user sits at, running Ghostty or the Herdr app), not
-on a headless server.
+chezmoi does this on Linux and macOS when "desktop machine" is yes: it copies
+every font file in `$DOTFILES/fonts` (a git submodule) into
+`~/.local/share/fonts/` (`~/Library/Fonts` on macOS) and runs `fc-cache -f`.
 
 **Windows:** install per user, which needs no admin rights. Copy each `.ttf`/`.otf` into
 `$env:LOCALAPPDATA\Microsoft\Windows\Fonts` and register it:
@@ -153,6 +220,8 @@ Apps that are already open must be restarted to see the fonts.
 ### ✅ bash (main shell)
 Packages: bash, starship, fzf, gawk (fzf-tab-completion prefers it).
 
+chezmoi links:
+
 | Source | Target |
 |---|---|
 | `$DOTFILES/bash/.bashrc` | `~/.bashrc` (aliases, key bindings, starship, zoxide, mise, fzf tab completion) |
@@ -164,11 +233,12 @@ bash script. `.bashrc` sources it from the repo (it follows its own symlink),
 so it needs no link of its own.
 
 Then:
-- Make sure `~/.bash_profile` sources `~/.bashrc` (create it with
-  `[ -f ~/.bashrc ] && . ~/.bashrc` if missing), so login shells get the config.
-- Create `~/.bashrc.local` if it doesn't exist, with a one-line comment header.
-  If the old `~/.bashrc` had machine-specific lines (PATHs, SDKs, installer
-  blocks), move them into `~/.bashrc.local` and show the user what you moved.
+- chezmoi creates `~/.bash_profile` if it's missing. If one already exists,
+  make sure it sources `~/.bashrc`, so login shells get the config.
+- chezmoi creates `~/.bashrc.local` if it's missing. If the old `~/.bashrc`
+  (now under `~/.backup/dotfiles/`) had machine-specific lines (PATHs, SDKs,
+  installer blocks), move them into `~/.bashrc.local` and show the user what
+  you moved.
 - If the login shell isn't bash, ask before running `chsh -s "$(command -v bash)"`.
 - Install [flyline](https://github.com/HalFrgrd/flyline), the readline
   replacement `.bashrc` loads from `~/.local/lib/libflyline.so` (Linux only;
@@ -181,19 +251,21 @@ Then:
 
   The installer appends its own `enable flyline` line to `~/.bashrc`, which is
   the repo file through the link. `.bashrc` already loads flyline, so the
-  `checkout` throws that line away. Don't move it to `~/.bashrc.local` either.
+  `checkout` throws that line away. Run it straight after the installer, so
+  the sync timer doesn't commit the line. Don't move it to `~/.bashrc.local`
+  either.
 - Check: `bash -ic 'echo ok'` prints `ok` with no errors.
 
-**Windows:** skip bash. Do link the starship config (a file
-symlink) at `$env:USERPROFILE\.config\starship.toml`, which is where starship
-looks on Windows. Then set up the PowerShell profile from [Windows](#windows).
+**Windows:** chezmoi skips `.bashrc` and links the starship config at
+`$env:USERPROFILE\.config\starship.toml`, which is where starship looks on
+Windows. Set up the PowerShell profile from [Windows](#windows).
 
 ### ✅ Neovim
-Packages: neovim (recent; the config is LazyVim). Link `$DOTFILES/nvim` →
-`~/.config/nvim`. Back up `~/.local/share/nvim` and `~/.cache/nvim` if they
-exist, so plugins install clean.
+Packages: neovim (recent; the config is LazyVim). chezmoi links
+`$DOTFILES/nvim` → `~/.config/nvim`. Back up `~/.local/share/nvim` and
+`~/.cache/nvim` if they exist, so plugins install clean.
 
-**Windows:** junction `$DOTFILES\nvim` → `$env:LOCALAPPDATA\nvim`. Back up
+**Windows:** chezmoi links `$DOTFILES\nvim` → `$env:LOCALAPPDATA\nvim`. Back up
 `$env:LOCALAPPDATA\nvim-data` if it exists. The config uses the `main`
 branch of nvim-treesitter, which compiles parsers. That needs a C compiler
 (`zig.zig`) and the `tree-sitter` CLI on `PATH`. Install the CLI with
@@ -203,9 +275,9 @@ mise can't. Then run `nvim --headless "+Lazy! sync" +qa` and report any errors.
 Windows.
 
 ### ✅ Ghostty
-Packages: ghostty. Link `$DOTFILES/ghostty` → `~/.config/ghostty`.
-**Only on the machine the user sits at.** Ghostty runs locally; its config on a
-remote server does nothing. The config sends Esc as `CSI 27u`
+Packages: ghostty. chezmoi links `$DOTFILES/ghostty` → `~/.config/ghostty`
+when "desktop machine" is yes. Ghostty runs locally; its config on a remote
+server does nothing. The config sends Esc as `CSI 27u`
 (`keybind = escape=csi:27u`); herdr already handles that.
 
 **Windows:** doesn't apply (Ghostty has no Windows build). Terminals there
@@ -239,9 +311,9 @@ or bind `mod.open:sessionizer`. Its search roots and startup tabs are edited
 in the dialog's Settings. See `herdr/gui-sessionizer/README.md`.
 
 ### ✅ herdr (terminal workspace manager, TUI)
-Install herdr from https://herdr.dev (see its install page). Link each file
-individually, because `~/.config/herdr` also holds live server state and must
-stay a real directory:
+Install herdr from https://herdr.dev (see its install page). chezmoi links
+each file individually, because `~/.config/herdr` also holds live server state
+and must stay a real directory:
 
 | Source | Target |
 |---|---|
@@ -268,11 +340,8 @@ Ensure `nvim` and `lazygit` are on `PATH`. The Neovim config already includes
 
 The herdr-scope plugin writes absolute home paths into `config.toml`, so the
 repo stores them as `$HOME/` through a git clean filter. Git doesn't copy
-filter settings when you clone, so run this once in every clone:
-
-```sh
-git -C "$DOTFILES" config filter.homepath.clean 'sed -e "s#$HOME/#\$HOME/#g"'
-```
+filter settings when you clone, so a chezmoi script sets it in every clone
+(`home/.chezmoiscripts/run_onchange_after_10-git-filter.sh.tmpl`).
 
 Check with `herdr config check`. If a herdr server is running, apply with
 `herdr server reload-config`.
@@ -282,12 +351,12 @@ the same ground. The TUI runs natively
 (`powershell -ExecutionPolicy Bypass -c "irm https://herdr.dev/install.ps1 | iex"`)
 and reads `%APPDATA%\herdr\config.toml`, but this repo's `config.toml` is
 Linux-specific: its `[[keys.command]]` entries call the bash helpers above,
-and its tab bar runs `cat` on a `$HOME/...` path through a POSIX shell. Don't link it as-is.
-Don't install the bash helpers on Windows. Plugins are preview on Windows, so
+and its tab bar runs `cat` on a `$HOME/...` path through a POSIX shell.
+chezmoi skips it and the bash helpers on Windows. Plugins are preview on Windows, so
 install the two above only if the user asks.
 
 ### ✅ yazi
-Packages: yazi. Link `$DOTFILES/yazi` → `~/.config/yazi`. Plugins listed in
+Packages: yazi. chezmoi links `$DOTFILES/yazi` → `~/.config/yazi`. Plugins listed in
 `yazi/package.toml` install with `ya pkg install` (`yazi/plugins/` is ignored
 by git).
 
@@ -325,10 +394,39 @@ The wrapper keeps Pi packages in `~/.pi/agent/npm/`. See `.pi/README.md` for the
   path. Optionally run `bun test ./bin/bun-as-npm.test.mjs` from `$DOTFILES`.
 
 ### Antigravity (`agy`)
-Link `$DOTFILES/.gemini/config` to `~/.gemini/config` (keeping `~/.gemini` as a real directory so `~/.gemini/antigravity-cli` stays machine-local) and link `$DOTFILES/bin/agy-worker` to `~/.local/bin/agy-worker`.
+When "antigravity config" is yes, chezmoi links each entry of
+`$DOTFILES/.gemini/config` (`hooks`, `hooks.json`, `import_manifest.json`,
+`mcp_config.json`, `skills`, `plugins/pi-agy-bridge`) into `~/.gemini/config`.
+`~/.gemini/config` stays a real directory, so files Antigravity writes there
+stay on the machine. Link `$DOTFILES/bin/agy-worker` to
+`~/.local/bin/agy-worker` by hand (skip it on Windows: it's a bash script).
 
-**Windows:** junction `$DOTFILES\.gemini\config` →
-`$env:USERPROFILE\.gemini\config`. Skip `agy-worker`: it's a bash script.
+### ✅ Global agent rules
+One rules file applies to every coding agent:
+`$DOTFILES/.gemini/config/plugins/global-rules/rules/AGENTS.md`. chezmoi links
+the `global-rules` plugin folder into `~/.gemini/config/plugins/` for
+Antigravity, and the file itself for the other agents:
+
+| Agent | Target |
+|---|---|
+| Claude Code | `~/.claude/CLAUDE.md` |
+| Codex | `~/.codex/AGENTS.md` |
+| OpenCode | `~/.config/opencode/AGENTS.md` |
+
+### Helium (browser)
+Helium has no sync, so its extensions come from a managed policy. When
+"desktop machine" is yes and `helium` is on `PATH` (Linux), chezmoi copies
+`$DOTFILES/helium/extensions.json` to
+`/etc/chromium/policies/managed/helium-extensions.json` with sudo. Helium
+reads Chromium's policy directory and installs the listed extensions a few
+minutes after it starts, once the user has finished Helium's first-run
+screen (its services are off until then).
+
+To add an extension, add its Chrome Web Store ID to `extensions.json` with the
+same two fields as the others, then run `chezmoi apply`. Keep `update_url` on
+Helium's proxy (`https://services.helium.imput.net/ext/`): with Google's
+update URL, Helium's request gets a "no update" answer and nothing installs.
+Check with `chrome://policy` in Helium.
 
 ### Apps (off by default)
 - Bitwarden: rbw, bitwarden-cli
@@ -339,11 +437,13 @@ Link `$DOTFILES/.gemini/config` to `~/.gemini/config` (keeping `~/.gemini` as a 
 don't apply.
 
 ### Not linked automatically
-`zed/` and `vscode/` (a Modest Dark theme) exist but are not linked on the
-current machines. Ask the user before linking them.
+`zed/` settings and `vscode/` (a Modest Dark theme) exist but chezmoi doesn't
+link them. Ask the user before linking them.
 
-- Zed: link `zed/settings.json` and `zed/keymap.json` into `~/.config/zed/`,
-  and `zed/themes` to `~/.config/zed/themes`. Windows: `$env:APPDATA\Zed\`.
+- Zed: chezmoi links `zed/themes` to `~/.config/zed/themes` when "desktop
+  machine" is yes (on Windows, link it to `$env:APPDATA\Zed\themes` by hand).
+  `zed/settings.json` and `zed/keymap.json` are not linked; ask first, then
+  link them into `~/.config/zed/` (Windows: `$env:APPDATA\Zed\`).
 - VS Code theme: link the `vscode/modest-dark` folder to
   `~/.vscode/extensions/modest-dark` (Windows:
   `$env:USERPROFILE\.vscode\extensions\modest-dark`, a junction), then

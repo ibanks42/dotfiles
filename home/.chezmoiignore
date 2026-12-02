@@ -14,10 +14,19 @@ AppData
 .config/ghostty
 .config/yazi
 .config/herdr
+.config/zed
 .local/bin/herdr-*
 .local/bin/dotfiles-sync
 {{ end }}
 {{ if not .desktop }}
 .config/ghostty
 .config/zed
+{{ end }}
+{{ if not .antigravity }}
+.gemini/config/hooks
+.gemini/config/hooks.json
+.gemini/config/import_manifest.json
+.gemini/config/mcp_config.json
+.gemini/config/skills
+.gemini/config/plugins/pi-agy-bridge
 {{ end }}
