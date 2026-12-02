@@ -1,0 +1,7 @@
+{{- $desktop := promptBoolOnce . "desktop" "desktop machine" true -}}
+{{- $antigravity := promptBoolOnce . "antigravity" "antigravity config" false -}}
+sourceDir = {{ .chezmoi.workingTree | quote }}
+
+[data]
+    desktop = {{ $desktop }}
+    antigravity = {{ $antigravity }}

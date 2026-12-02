@@ -1,0 +1,6 @@
+{{ if ne .chezmoi.os "windows" -}}
+#!/usr/bin/env bash
+# herdr-scope writes absolute home paths into herdr/config.toml. This clean
+# filter (named in .gitattributes) stores them in git as $HOME/.
+git -C {{ .chezmoi.workingTree | quote }} config filter.homepath.clean 'sed -e "s#$HOME/#\$HOME/#g"'
+{{ end -}}

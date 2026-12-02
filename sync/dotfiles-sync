@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# Keeps this machine's dotfiles and the git remote in step:
+#   1. commits local edits once they have been untouched for QUIET_SECONDS
+#   2. rebases onto the remote branch and pushes
+#   3. runs `chezmoi apply` so new links and files appear
+# dotfiles-sync.timer runs it every 10 minutes. Run it by hand to sync now;
+# `dotfiles-sync --now` also skips the quiet period.
+set -uo pipefail
+export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
+export GIT_TERMINAL_PROMPT=0
+
+QUIET_SECONDS=300
+BRANCH=main
+[ "${1:-}" = "--now" ] && QUIET_SECONDS=0
+
+# The repo is two levels up from this file's real location (sync/dotfiles-sync).
+repo="$(dirname "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")")"
+host="$(hostname -s 2>/dev/null || uname -n)"
+state="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles-sync"
+mkdir -p "$state"
+
+# Desktop notification, sent once per distinct message so a problem that
+# persists across runs doesn't repeat every 10 minutes.
+notify() {
+  local urgency="$1" message="$2"
+  [ "$(cat "$state/last-message" 2>/dev/null)" = "$message" ] && return 0
+  printf '%s' "$message" >"$state/last-message"
+  if command -v notify-send >/dev/null; then
+    notify-send -u "$urgency" -a dotfiles-sync "Dotfiles sync" "$message" 2>/dev/null || true
+  fi
+}
+
+stop() {
+  echo "dotfiles-sync: $*" >&2
+  notify critical "$*"
+  exit 1
+}
+
+skip() {
+  echo "dotfiles-sync: $*"
+  exit 0
+}
+
+if command -v flock >/dev/null; then
+  exec 9>"$state/lock"
+  flock -n 9 || skip "another sync is running"
+fi
+
+cd "$repo" || stop "can't open $repo"
+
+# Leave the repo alone while it's on another branch or mid-rebase/merge.
+[ "$(git rev-parse --abbrev-ref HEAD)" = "$BRANCH" ] || skip "not on $BRANCH, skipping"
+for marker in rebase-merge rebase-apply MERGE_HEAD CHERRY_PICK_HEAD; do
+  [ -e "$(git rev-parse --git-path "$marker")" ] && skip "git operation in progress, skipping"
+done
+
+# --- 1. Commit local edits -------------------------------------------------
+if [ -n "$(git status --porcelain)" ]; then
+  now="$(date +%s)"
+  while IFS= read -r -d '' entry; do
+    path="${entry:3}"
+    # New files with secret-looking names never get committed automatically.
+    if [ "${entry:0:2}" = "??" ] && printf '%s' "$path" | grep -qiE \
+      '(^|/)(\.env(\..*)?|\.netrc|id_(rsa|dsa|ecdsa|ed25519)[^/]*|[^/]*\.(pem|key|p12|pfx|kdbx)|[^/]*(secret|credential|token)[^/]*)$'; then
+      stop "new file $path looks like a secret. Commit it by hand or add it to .gitignore."
+    fi
+    if [ -e "$path" ] && [ $((now - $(stat -c %Y "$path" 2>/dev/null || stat -f %m "$path"))) -lt "$QUIET_SECONDS" ]; then
+      skip "$path changed in the last $QUIET_SECONDS seconds, waiting"
+    fi
+  done < <(git status --porcelain -z --untracked-files=all)
+
+  git add -A
+  if ! git diff --cached --quiet; then
+    count="$(git diff --cached --name-only | wc -l | tr -d ' ')"
+    first="$(git diff --cached --name-only | head -n 3 | paste -sd, - | sed 's/,/, /g')"
+    [ "$count" -gt 3 ] && first="$first and $((count - 3)) more"
+    git commit -q -m "Sync from $host: $first" || stop "commit failed in $repo"
+    echo "dotfiles-sync: committed $count file(s)"
+  fi
+fi
+
+# --- 2. Rebase onto the remote and push ------------------------------------
+if ! git fetch -q origin "$BRANCH" 2>/dev/null; then
+  skip "can't reach the remote, will retry"
+fi
+if [ "$(git rev-list --count "HEAD..origin/$BRANCH")" -gt 0 ]; then
+  if ! git rebase -q "origin/$BRANCH" >/dev/null 2>&1; then
+    git rebase --abort 2>/dev/null
+    stop "local and remote edits conflict. Run: git -C $repo pull --rebase"
+  fi
+  echo "dotfiles-sync: pulled new commits"
+fi
+if [ "$(git rev-list --count "origin/$BRANCH..HEAD")" -gt 0 ]; then
+  git push -q origin "HEAD:$BRANCH" 2>/dev/null || stop "push to origin/$BRANCH failed"
+  echo "dotfiles-sync: pushed"
+fi
+
+# --- 3. Apply with chezmoi -------------------------------------------------
+if ! command -v chezmoi >/dev/null; then
+  stop "chezmoi isn't on PATH"
+fi
+if [ "$(chezmoi data --format json 2>/dev/null | sed -n 's/.*"workingTree": *"\(.*\)".*/\1/p' | head -n 1)" != "$repo" ]; then
+  stop "chezmoi isn't set up for $repo. Run: chezmoi init --source $repo --apply"
+fi
+# Scripts wait for a manual `chezmoi apply`, because some of them need sudo.
+if ! chezmoi apply --no-tty --exclude=scripts </dev/null; then
+  stop "chezmoi apply failed. Run: chezmoi apply"
+fi
+if [ -n "$(chezmoi status --include=scripts 2>/dev/null)" ]; then
+  notify normal "A setup script changed. Run: chezmoi apply"
+  exit 0
+fi
+
+rm -f "$state/last-message"

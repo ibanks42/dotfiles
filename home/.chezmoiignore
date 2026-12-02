@@ -1,0 +1,23 @@
+{{- /* Paths are targets relative to the home directory. */ -}}
+{{ if ne .chezmoi.os "windows" }}
+AppData
+{{ end }}
+{{ if ne .chezmoi.os "linux" }}
+.config/systemd/user/dotfiles-sync.service
+.config/systemd/user/dotfiles-sync.timer
+{{ end }}
+{{ if eq .chezmoi.os "windows" }}
+.bashrc
+.bashrc.local
+.bash_profile
+.config/nvim
+.config/ghostty
+.config/yazi
+.config/herdr
+.local/bin/herdr-*
+.local/bin/dotfiles-sync
+{{ end }}
+{{ if not .desktop }}
+.config/ghostty
+.config/zed
+{{ end }}
