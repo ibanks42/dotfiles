@@ -1,0 +1,12 @@
+{{ if and .desktop (eq .chezmoi.os "linux") (lookPath "helium") -}}
+#!/usr/bin/env bash
+# Installs Helium's managed policy, which force-installs the extensions listed
+# in helium/extensions.json. Helium reads Chromium's policy directory.
+# Reruns when the policy changes: {{ include (joinPath .chezmoi.workingTree "helium/extensions.json") | sha256sum }}
+set -euo pipefail
+src={{ joinPath .chezmoi.workingTree "helium/extensions.json" | quote }}
+dest=/etc/chromium/policies/managed/helium-extensions.json
+if cmp -s "$src" "$dest"; then exit 0; fi
+echo "Installing Helium policy to $dest (needs sudo)"
+sudo install -Dm644 "$src" "$dest"
+{{ end -}}

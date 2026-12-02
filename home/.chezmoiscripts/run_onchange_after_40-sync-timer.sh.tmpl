@@ -1,0 +1,8 @@
+{{ if and (eq .chezmoi.os "linux") (lookPath "systemctl") -}}
+#!/usr/bin/env bash
+# Starts the timer that runs dotfiles-sync every 10 minutes.
+# Reruns when the units change: {{ include (joinPath .chezmoi.workingTree "sync/dotfiles-sync.service") | sha256sum }} {{ include (joinPath .chezmoi.workingTree "sync/dotfiles-sync.timer") | sha256sum }}
+set -euo pipefail
+systemctl --user daemon-reload
+systemctl --user enable --now dotfiles-sync.timer
+{{ end -}}

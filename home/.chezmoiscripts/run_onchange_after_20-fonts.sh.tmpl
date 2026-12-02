@@ -1,0 +1,16 @@
+{{ if and .desktop (ne .chezmoi.os "windows") -}}
+#!/usr/bin/env bash
+# Copies the fonts submodule into the user font folder.
+# Reruns when the submodule commit changes: {{ output "git" "-C" .chezmoi.workingTree "rev-parse" "HEAD:fonts" | trim }}
+set -euo pipefail
+repo={{ .chezmoi.workingTree | quote }}
+git -C "$repo" submodule update --init fonts
+{{ if eq .chezmoi.os "darwin" -}}
+dest="$HOME/Library/Fonts"
+{{ else -}}
+dest="$HOME/.local/share/fonts"
+{{ end -}}
+mkdir -p "$dest"
+find "$repo/fonts" -type f \( -iname '*.ttf' -o -iname '*.otf' \) -exec cp -f {} "$dest/" \;
+if command -v fc-cache >/dev/null; then fc-cache -f; fi
+{{ end -}}

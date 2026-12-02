@@ -1,0 +1,6 @@
+[Unit]
+Description=Sync dotfiles with their git remote and apply them with chezmoi
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/dotfiles-sync
