@@ -94,3 +94,5 @@ if enable flyline 2>/dev/null || { [ -r "$HOME/.local/lib/libflyline.so" ] &&
   enable -f "$HOME/.local/lib/libflyline.so" flyline; }; then
   flyline suggestions --auto-suggest false --auto-suggest-inline true
 fi
+eval "$(fnox activate bash)"
+eval "$(fnox activate bash)"
