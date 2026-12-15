@@ -1,6 +1,6 @@
 {
   "Default/Preferences": {
-    "bookmark_bar.show_on_all_tabs": true,
+    "bookmark_bar.show_on_all_tabs": false,
     "bookmark_bar.show_tab_groups": false,
     "browser.pin_split_tab_button": true,
     "browser.theme.color_variant2": 1,
