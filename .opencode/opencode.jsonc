@@ -1,12 +1,32 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "plugins": [
-    "@slkiser/opencode-quota",
-    "opencode-mem@latest",
-    "{env:HOME}/dotfiles/opencode-plugins/quick-archive"
+    "{env:HOME}/dev/opencode-antigravity-acp",
+    {
+      "package": "{env:HOME}/dev/opencode-orchestrator",
+      "options": {
+        "maxDepth": 3,
+        "allowTopLevelThreads": false
+      }
+    }
   ],
-  "providers": {
-    // Let opencode-quota discover Claude Code's existing login for usage checks.
-    "anthropic": {}
+  "experimental": {
+    "subagent_depth": 3
   },
+  "mcp": {
+    "servers": {
+      "browse": {
+        "type": "local",
+        "command": [
+          "{env:HOME}/.local/bin/browse",
+          "mcp"
+        ],
+        "cwd": "{env:HOME}",
+        "pool": true,
+        "environment": {
+          "OPENCODE_BROWSER_RUNTIME": "auto-update"
+        }
+      }
+    }
+  }
 }
