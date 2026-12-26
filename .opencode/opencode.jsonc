@@ -12,7 +12,8 @@
   ],
   "experimental": {
     "subagent_depth": 3,
-    "machines": true
+    "machines": true,
+    "mcp_apps": true
   },
   "mcp": {
     "servers": {
