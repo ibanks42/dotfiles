@@ -3,10 +3,19 @@
   "plugins": [
     "{env:HOME}/dev/opencode-antigravity-acp",
     {
-      "package": "{env:HOME}/dev/opencode-orchestrator",
+      "package": "{env:HOME}/dev/opencode-conductor",
       "options": {
         "maxDepth": 3,
-        "allowTopLevelThreads": false
+        "allowTopLevelThreads": false,
+        "modelFallbacks": {
+          "google-ai-plan/*": "antigravity-acp/*"
+        },
+        "maxParallelByMachine": {
+          "local": 4,
+          "macbook": 2,
+          "bonk": 4
+        },
+        "machineLoadGuard": true
       }
     }
   ],
