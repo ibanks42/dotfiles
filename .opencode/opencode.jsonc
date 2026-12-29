@@ -11,18 +11,17 @@
           "google-ai-plan/*": "antigravity-acp/*"
         },
         "maxParallelByMachine": {
-          "local": 4,
-          "macbook": 2,
-          "bonk": 4
+          "local": 6,
+          "bonk": 6,
+          "server": 8,
+          "macbook": 6
         },
         "machineLoadGuard": true
       }
     }
   ],
   "experimental": {
-    "subagent_depth": 3,
-    "machines": true,
-    "mcp_apps": true
+    "subagent_depth": 3
   },
   "mcp": {
     "servers": {
