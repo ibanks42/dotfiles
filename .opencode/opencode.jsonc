@@ -1,22 +1,19 @@
 {
   "$schema": "https://opencode.ai/config.json",
+  "agents": {
+    "captain": {
+      "mode": "primary",
+      "description": "Coordinates parallel local and remote worktree workers, auto-applies clean diffs"
+    }
+  },
   "plugins": [
     "{env:HOME}/dev/opencode-antigravity-acp",
     {
-      "package": "{env:HOME}/dev/opencode-conductor",
+      "package": "{env:HOME}/dev/opencode-captain",
       "options": {
-        "maxDepth": 3,
-        "allowTopLevelThreads": false,
         "modelFallbacks": {
           "google-ai-plan/*": "antigravity-acp/*"
-        },
-        "maxParallelByMachine": {
-          "local": 6,
-          "bonk": 6,
-          "server": 8,
-          "macbook": 6
-        },
-        "machineLoadGuard": true
+        }
       }
     }
   ],
