@@ -10,7 +10,7 @@ git clone https://github.com/ibanks42/dotfiles.git ~/dotfiles
 chezmoi init --source ~/dotfiles --apply
 ```
 
-Packages are installed by a coding agent (Claude Code, pi, Codex, ...):
+Packages are installed by a coding agent (Claude Code, Codex, ...):
 
 > Install my dotfiles by following INSTALL.md in https://github.com/ibanks42/dotfiles
 
@@ -18,6 +18,6 @@ Packages are installed by a coding agent (Claude Code, pi, Codex, ...):
 chezmoi makes, and the rules the agent follows (ask first, back up before
 replacing, keep machine-specific settings in `~/.bashrc.local`).
 
-On Linux a timer runs `dotfiles-sync` every 10 minutes: it commits edits,
+On Linux and macOS a timer runs `dotfiles-sync` every 10 minutes: it commits edits,
 syncs with GitHub, and runs `chezmoi apply`. See
 [Sync](INSTALL.md#sync).

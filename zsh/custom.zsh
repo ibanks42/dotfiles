@@ -1,6 +1,6 @@
 # Aliases, env, and tool init (starship, zoxide, mise) for zsh. Sourced by ~/.zshrc.
 
-. "$HOME/.cargo/env"
+[[ -r $HOME/.cargo/env ]] && . "$HOME/.cargo/env"
 
 if [[ -n $SSH_CONNECTION ]]; then
   export EDITOR='vim'
@@ -11,7 +11,7 @@ fi
 
 alias lta="lt -a"
 alias ff="fzf --preview 'bat --style=numbers --color=always {}'"
-alias fd="fdfind"
+command -v fdfind &> /dev/null && alias fd="fdfind"   # Debian names fd "fdfind"
 alias lsa="ls -a"
 alias lt="eza --tree --level=2 --long --icons --git"
 alias ls="eza -lh --group-directories-first --icons always"
@@ -41,7 +41,7 @@ if [[ $- == *i* ]]; then
   eval "$(starship init zsh)"
 fi
 
-eval "$($HOME/.local/bin/mise activate zsh)"
+command -v mise &> /dev/null && eval "$(mise activate zsh)"
 
 export PATH="$HOME/go/bin:$PATH"
 

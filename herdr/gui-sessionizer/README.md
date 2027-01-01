@@ -8,7 +8,7 @@ Native Herdr dialog replacing the old Bash/fzf sessionizer's orchestration. Sour
 - Fuzzy-search one combined, continuously scrolling project-folder list across all configured machines. Each row has a local/remote machine label; no browse-time machine selector or redundant existing-Space switch entries. Arrow keys keep selection visible; Enter/click selects a folder. Root config order wins, with fuzzy ranking inside each root. Overlapping roots use the first matching root; identical paths on different machines stay separate. Opening an existing Space's folder reuses that Space without rerunning startup programs.
 - **Exact path → Review folder** opens an absolute or `~/…` path on its chosen destination machine. Symlinks resolve before duplicate detection. Matching checks both a Space's creation folder and its representative live folder (focused pane of its active tab, then the first pane). The latter is displayed; the original folder still matches after a shell changes directory.
 - **New folder** creates an exclusively reserved destination below the chosen parent, then previews startup. **Clone repo** clones into a new destination and previews startup after completion. Neither overwrites an existing folder.
-- Startup preview has **Customize tabs…** for one-off Name/Command editing and **Open this layout** to approve it. **Open with defaults** immediately uses the selected machine's configured defaults, ignoring project tab overrides. Initial defaults migrated from your dotfiles: `pi`, `nvim`, shell, shell, named `1`–`4`.
+- Startup preview has **Customize tabs…** for one-off Name/Command editing and **Open this layout** to approve it. **Open with defaults** immediately uses the selected machine's configured defaults, ignoring project tab overrides. Initial defaults migrated from your dotfiles: `opencode`, `nvim`, shell, shell, named `1`–`4`.
 - Space closing remains in the sidebar's right-click menu, with Herdr's confirmation. No redundant Space switch/close entries in the sessionizer list.
 
 Keys: ↑/↓ (or Ctrl+N/P, PgUp/PgDn) select, Enter opens; Enter in the startup review opens the Space. A dialog opened with props `{mode: 'settings' | 'path' | 'new' | 'clone'}` (and `tab: 'roots'`) starts on that screen.
@@ -22,13 +22,13 @@ Startup tab Name/Command defaults are **global for all machines**. There is no l
 Installed `config.json` remains editable; reinstall preserves it. GUI saves validate first and atomically compare against the loaded file, so stale dialogs cannot overwrite external changes. If a save reports a stale snapshot, close/reopen to reload before editing again. JSON uses `version: 2`, one ordered `roots` array with explicit `machine` (`null` means local), path and depth, and `tabs` with `name` + `argv` array (or `null`). Old per-machine tab defaults are no longer applied; the top-level `tabs` layout is used everywhere. Legacy version-1 local/per-machine root lists are normalized in memory without losing paths; the next GUI save writes version 2. Example:
 
 ```json
-{"version":2,"roots":[{"machine":"server","path":"~/dev/work","depth":1},{"machine":null,"path":"~/dev/personal","depth":1},{"machine":"server","path":"~/dev/personal","depth":1}],"tabs":[{"name":"agent","argv":["pi"]},{"name":"shell","argv":null}],"machines":{}}
+{"version":2,"roots":[{"machine":"server","path":"~/dev/work","depth":1},{"machine":null,"path":"~/dev/personal","depth":1},{"machine":"server","path":"~/dev/personal","depth":1}],"tabs":[{"name":"agent","argv":["opencode"]},{"name":"shell","argv":null}],"machines":{}}
 ```
 
 In a project, `.herdr-sessionizer.json` may override only the tabs:
 
 ```json
-{"version":1,"tabs":[{"name":"agent","argv":["pi"]},{"name":"editor","argv":["nvim"]},{"name":"shell","argv":null}]}
+{"version":1,"tabs":[{"name":"agent","argv":["opencode"]},{"name":"editor","argv":["nvim"]},{"name":"shell","argv":null}]}
 ```
 
 Project settings are shown in the preview before execution. Bash configs are **not sourced**: legacy `.tmux_sessionizer.conf` produces a conversion warning. There is no `eval`, shell-string interpolation, or arbitrary per-project code during discovery. For an intentional shell command, put the shell and arguments explicitly in an argv array and review it before launch.

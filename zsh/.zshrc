@@ -40,7 +40,7 @@ command -v rbw >/dev/null && eval "$(rbw gen-completions zsh)"
 # }
 # PROMPT+=$'\n''$(_prompt_char) '
 
-# Show the cursor again before each prompt, in case a program (pi, nvim, a TUI
+# Show the cursor again before each prompt, in case a program (nvim, a TUI
 # that crashed) exited with the cursor still hidden.
 _show_cursor() { print -n '\e[?25h' }
 add-zsh-hook precmd _show_cursor
@@ -64,10 +64,6 @@ bindkey '^[[3~' delete-char           # Delete
 bindkey '^[[3;5~' kill-word           # Ctrl+Delete
 bindkey '^H' backward-kill-word       # Ctrl+Backspace
 
-# Herdr remote attaches lack SSH markers; forward Pi copies to the client clipboard.
-if [[ ${HERDR_ENV:-} == 1 ]]; then
-  export PI_CLIPBOARD_OSC52=1
-fi
 
 [[ -r $HOME/.grok/completions/zsh/_grok ]] && source "$HOME/.grok/completions/zsh/_grok"
 

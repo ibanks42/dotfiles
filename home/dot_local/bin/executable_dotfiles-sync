@@ -7,10 +7,11 @@
 #   3. runs `chezmoi apply` so new links appear and changed setup scripts run
 # Before 1 and after 3 it runs helium-settings, which syncs Helium browser
 # settings through helium/settings.json.
-# dotfiles-sync.timer runs it every 10 minutes. Run it by hand to sync now;
+# dotfiles-sync.timer (launchd on macOS) runs it every 10 minutes. Run it by hand to sync now;
 # `dotfiles-sync --now` also skips the quiet period.
 set -uo pipefail
 export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
+[ -d /opt/homebrew/bin ] && PATH="$PATH:/opt/homebrew/bin"
 export GIT_TERMINAL_PROMPT=0
 
 QUIET_SECONDS=300
@@ -31,6 +32,8 @@ notify() {
   printf '%s' "$message" >"$state/last-message"
   if command -v notify-send >/dev/null; then
     notify-send -u "$urgency" -a dotfiles-sync "Dotfiles sync" "$message" 2>/dev/null || true
+  elif command -v osascript >/dev/null; then
+    osascript -e 'on run argv' -e 'display notification (item 1 of argv) with title "Dotfiles sync"' -e 'end run' "$message" >/dev/null 2>&1 || true
   fi
 }
 

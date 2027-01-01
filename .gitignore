@@ -13,3 +13,6 @@ yazi/plugins/*
 
 # Machine-local uninstall record written by herdr-sidebar-setup
 herdr/herdr-sidebar-setup/uninstalled.json
+
+# Ghostty settings for one machine
+/ghostty/config.local

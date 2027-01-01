@@ -1,0 +1,58 @@
+# Shared environment for bash and zsh (home/dot_shellenv in the dotfiles repo;
+# chezmoi copies it to ~/.shellenv). Sourced by ~/.bashrc, and by ~/.zshenv on macOS.
+# Only exports and PATH here: no aliases, no completions, no output. The repo is
+# public: secrets and machine-only PATHs go in ~/.bashrc.local.
+
+if [ -x /opt/homebrew/bin/brew ]; then
+  # Moves $1 to the front even if it's already present, because macOS
+  # path_helper puts the system dirs ahead of everything in login shells.
+  _path_prepend() {
+    PATH=":$PATH:"; PATH="${PATH//:$1:/:}"; PATH="${PATH#:}"; PATH="${PATH%:}"
+    PATH="$1${PATH:+:$PATH}"
+  }
+else
+  _path_prepend() { case ":$PATH:" in *":$1:"*) ;; *) PATH="$1:$PATH" ;; esac; }
+fi
+_path_append() { case ":$PATH:" in *":$1:"*) ;; *) PATH="$PATH:$1" ;; esac; }
+
+export BUN_INSTALL="$HOME/.bun"
+export PNPM_HOME="$HOME/.local/share/pnpm"
+export NVM_DIR="$HOME/.nvm"
+
+# Lowest priority first; each prepend goes in front of the previous one.
+if [ -x /opt/homebrew/bin/brew ]; then
+  export HOMEBREW_PREFIX="/opt/homebrew"
+  export HOMEBREW_CELLAR="$HOMEBREW_PREFIX/Cellar"
+  export HOMEBREW_REPOSITORY="$HOMEBREW_PREFIX"
+  export MANPATH="$HOMEBREW_PREFIX/share/man${MANPATH+:$MANPATH}:"
+  export INFOPATH="$HOMEBREW_PREFIX/share/info:${INFOPATH:-}"
+  _path_prepend "$HOMEBREW_PREFIX/sbin"
+  _path_prepend "$HOMEBREW_PREFIX/bin"
+fi
+_path_prepend "$HOME/.cargo/bin"
+if [ -d "$HOME/Android/Sdk" ]; then
+  export ANDROID_HOME="$HOME/Android/Sdk"
+  export ANDROID_SDK_ROOT="$ANDROID_HOME"
+  _path_prepend "$ANDROID_HOME/platform-tools"
+  _path_prepend "$ANDROID_HOME/cmdline-tools/latest/bin"
+fi
+_path_prepend "$PNPM_HOME/bin"
+if [ -d "$HOME/.composio" ]; then
+  export COMPOSIO_INSTALL_DIR="$HOME/.composio"
+  _path_prepend "$COMPOSIO_INSTALL_DIR"
+fi
+_path_prepend "$HOME/.opencode/bin"
+[ -d "$HOME/.grok/bin" ] && _path_prepend "$HOME/.grok/bin"
+if [ -d "$HOME/.fly/bin" ]; then
+  export FLYCTL_INSTALL="$HOME/.fly"
+  _path_prepend "$FLYCTL_INSTALL/bin"
+fi
+_path_prepend "$BUN_INSTALL/bin"
+_path_prepend "$HOME/bin"
+_path_prepend "$HOME/.local/bin"
+_path_prepend "$HOME/.local/share/mise/shims"
+_path_append "$HOME/.local/share/nvim/mason/bin"
+[ -d "$HOME/.opencode/native" ] && _path_append "$HOME/.opencode/native"
+
+export PATH
+unset -f _path_prepend _path_append

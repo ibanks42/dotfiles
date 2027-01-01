@@ -70,3 +70,11 @@ confirm-close-surface = false
 font-codepoint-map = U+E1A0-U+E1BA=Herdr Agent Icons Max
 font-codepoint-map = U+E1C0-U+E1C5=Herdr Agent Icons Max
 # <<< HERDR-SCOPE-END font
+
+# macOS (Linux ignores these)
+auto-update-channel = tip
+# Option acts as Alt, so Alt keybindings in the shell and TUIs work like on Linux.
+macos-option-as-alt = true
+
+# Per-machine overrides (font size and style, command), not in git. Must stay last so it wins.
+config-file = ?config.local

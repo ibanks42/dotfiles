@@ -21,9 +21,6 @@ else
 fi
 export SUDOEDITOR=vim
 
-# Herdr remote attaches lack SSH markers; forward Pi copies to the client clipboard.
-[[ ${HERDR_ENV:-} == 1 ]] && export PI_CLIPBOARD_OSC52=1
-
 # ── Shell options and history ───────────────────────────────────────────
 shopt -s histappend checkwinsize
 HISTFILE=~/.bash_history HISTSIZE=50000 HISTFILESIZE=50000
@@ -48,9 +45,10 @@ alias ....="cd ../../.."
 # including ~/.local/share/bash-completion/completions). Fedora's /etc/bashrc
 # loads it for every shell, but Ubuntu only loads it from /etc/profile (login
 # shells). Load it here so both behave the same.
-if [[ -z ${BASH_COMPLETION_VERSINFO:-} ]] && [ -r /usr/share/bash-completion/bash_completion ]; then
-  . /usr/share/bash-completion/bash_completion
-fi
+for _bc in /usr/share/bash-completion/bash_completion /opt/homebrew/etc/profile.d/bash_completion.sh; do
+  [[ -z ${BASH_COMPLETION_VERSINFO:-} ]] && [ -r "$_bc" ] && . "$_bc"
+done
+unset _bc
 [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
 [ -s "$NVM_DIR/bash_completion" ] && . "$NVM_DIR/bash_completion"
 if command -v rbw >/dev/null; then
@@ -66,7 +64,7 @@ fi
 
 # ── Prompt and tool hooks ───────────────────────────────────────────────
 command -v starship >/dev/null && eval "$(starship init bash)"
-[ -x "$HOME/.local/bin/mise" ] && eval "$("$HOME/.local/bin/mise" activate bash)"
+command -v mise >/dev/null && eval "$(mise activate bash)"
 
 # zoxide replaces `cd` in your own terminals only. Agent shells (Claude Code sets
 # CLAUDECODE=1) get the plain builtin cd, so they never see zoxide warnings.
@@ -74,7 +72,7 @@ if [[ -z ${CLAUDECODE:-} ]] && command -v zoxide >/dev/null; then
   eval "$(zoxide init bash --cmd cd)"
 fi
 
-# Show the cursor again before each prompt, in case a program (pi, nvim, a TUI
+# Show the cursor again before each prompt, in case a program (nvim, a TUI
 # that crashed) exited with the cursor still hidden. Added last, as its own
 # PROMPT_COMMAND entry, so starship's rewrite doesn't drop it. Keeps $?.
 _show_cursor() { local s=$?; printf '\e[?25h'; return $s; }
@@ -94,5 +92,4 @@ if enable flyline 2>/dev/null || { [ -r "$HOME/.local/lib/libflyline.so" ] &&
   enable -f "$HOME/.local/lib/libflyline.so" flyline; }; then
   flyline suggestions --auto-suggest false --auto-suggest-inline true
 fi
-eval "$(fnox activate bash)"
-eval "$(fnox activate bash)"
+command -v fnox >/dev/null && eval "$(fnox activate bash)"

@@ -1,6 +1,6 @@
 # Installing these dotfiles (instructions for an agent)
 
-This file tells a coding agent (Claude Code, pi, Codex, and so on) how to set up
+This file tells a coding agent (Claude Code, Codex, and so on) how to set up
 these dotfiles on a machine. [chezmoi](https://chezmoi.io) creates the config
 links and runs the setup scripts (see [chezmoi](#chezmoi)). You, the agent,
 install the packages, run chezmoi, and do the steps chezmoi doesn't cover,
@@ -102,7 +102,7 @@ because `chezmoi re-add` skips templates.
 ### Sync
 
 `dotfiles-sync` (`home/dot_local/bin/executable_dotfiles-sync`, copied to
-`~/.local/bin`) keeps a machine and GitHub in step. On Linux, `dotfiles-sync.timer` runs it every 10 minutes.
+`~/.local/bin`) keeps a machine and GitHub in step. `dotfiles-sync.timer` (Linux) or the `dotfiles-sync` launchd agent (macOS) runs it every 10 minutes.
 Each run:
 
 1. Copies edits made to copied files (`~/.bashrc`, ...) back into the repo,
@@ -121,8 +121,9 @@ repo is public, and everything else in it is pushed without review.
 
 `dotfiles-sync --now` syncs immediately. `systemctl --user list-timers
 dotfiles-sync.timer` shows the next run, and `journalctl --user -u
-dotfiles-sync` shows past ones. macOS and Windows have no timer yet: run
-`dotfiles-sync --now` (macOS) or `git pull` and `chezmoi apply` (Windows).
+dotfiles-sync` shows past ones. On macOS the log is
+`~/Library/Logs/dotfiles-sync.log`. Windows has no timer yet: run `git pull`
+and `chezmoi apply`.
 
 ## Windows
 
@@ -193,7 +194,7 @@ CRLF. Don't change `core.autocrlf` for this repo.
 
 **Doesn't apply on Windows:** bash (use the profile above), Ghostty, yazi,
 the bash herdr helper scripts (`herdr-sessionizer`, `herdr-space-*`,
-`herdr-split`), `agy-worker`, and the Pi patch launcher. Say so in the
+`herdr-split`). Say so in the
 summary rather than skipping them silently.
 
 ## Modules
@@ -236,6 +237,7 @@ chezmoi copies (sources are under `$DOTFILES/home/`):
 | Source | Target |
 |---|---|
 | `dot_bashrc` | `~/.bashrc` (aliases, key bindings, starship, zoxide, mise, fzf tab completion) |
+| `dot_shellenv` | `~/.shellenv` (PATH and exports, with a Homebrew section for macOS) |
 | `dot_config/starship.toml` | `~/.config/starship.toml` |
 | `dot_config/bash/*.sh` | `~/.config/bash/` (completion scripts that `.bashrc` sources) |
 
@@ -385,32 +387,12 @@ PowerShell profile (see [Windows](#windows)). Its shims live in
 Python over mise's on Windows, because the GUI sessionizer and other tools
 look for `python`/`py`.
 
-### Pi with Bun
-If you install the Pi configuration, link `$DOTFILES/bin/bun-as-npm` to `~/.local/bin/bun-as-npm`.
-Install Bun and add `~/.local/bin` to `PATH` before you run `pi update --extensions`.
-The wrapper keeps Pi packages in `~/.pi/agent/npm/`. See `.pi/README.md` for the Pi setup steps.
-
-**Windows:**
-- Junction `$DOTFILES\.pi` → `$env:USERPROFILE\.pi`.
-- Create `$env:USERPROFILE\.pi\agent\sessions` (there's no `chmod 700`; the
-  user profile is already private).
-- Symlink both `bin\bun-as-npm` and `bin\bun-as-npm.cmd` into
-  `$env:USERPROFILE\.local\bin`. They must sit in the same folder: the `.cmd`
-  runs the script next to it with Bun.
-- The patch launcher (`.pi/agent/patches/pi`) doesn't support Windows: its
-  runner uses Unix file locking. Skip it, and tell the user that the patches
-  in `.pi/agent/patches/manifest.json` won't be reapplied after
-  `pi update`.
-- Check with `bun-as-npm root -g`, which prints Bun's global `node_modules`
-  path. Optionally run `bun test ./bin/bun-as-npm.test.mjs` from `$DOTFILES`.
-
 ### Antigravity (`agy`)
 When "antigravity config" is yes, chezmoi links each entry of
 `$DOTFILES/.gemini/config` (`hooks`, `hooks.json`, `import_manifest.json`,
-`mcp_config.json`, `skills`, `plugins/pi-agy-bridge`) into `~/.gemini/config`.
+`mcp_config.json`, `skills`) into `~/.gemini/config`.
 `~/.gemini/config` stays a real directory, so files Antigravity writes there
-stay on the machine. Link `$DOTFILES/bin/agy-worker` to
-`~/.local/bin/agy-worker` by hand (skip it on Windows: it's a bash script).
+stay on the machine.
 
 ### ✅ Global agent rules
 One rules file applies to every coding agent:
@@ -468,13 +450,11 @@ another setting, add its key to `helium/sync-keys.txt`.
 don't apply.
 
 ### Not linked automatically
-`zed/` settings and `vscode/` (a Modest Dark theme) exist but chezmoi doesn't
-link them. Ask the user before linking them.
-
-- Zed: chezmoi links `zed/themes` to `~/.config/zed/themes` when "desktop
-  machine" is yes (on Windows, link it to `$env:APPDATA\Zed\themes` by hand).
-  `zed/settings.json` and `zed/keymap.json` are not linked; ask first, then
-  link them into `~/.config/zed/` (Windows: `$env:APPDATA\Zed\`).
+- Zed: when "desktop machine" is yes, chezmoi links `zed/themes` and creates
+  `~/.config/zed/settings.json` and `keymap.json` if they're missing. They are
+  copies, not links, because Zed writes server and project names into
+  `settings.json` and this repo is public. To share a setting, edit
+  `home/dot_config/zed/create_settings.json`.
 - VS Code theme: link the `vscode/modest-dark` folder to
   `~/.vscode/extensions/modest-dark` (Windows:
   `$env:USERPROFILE\.vscode\extensions\modest-dark`, a junction), then
