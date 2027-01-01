@@ -131,6 +131,10 @@ if [ "$(git rev-list --count "HEAD..origin/$BRANCH")" -gt 0 ]; then
     stop "local and remote edits conflict. Run: git -C $repo pull --rebase && chezmoi apply"
   fi
   echo "dotfiles-sync: pulled new commits"
+  # Check out the submodule commit that was just pulled. Otherwise the next run
+  # sees the old checkout as a local edit and pushes the old commit back.
+  # Skips submodules this machine never set up.
+  git submodule update -q || stop "can't update the fonts submodule. Run: git -C $repo submodule update"
 fi
 if [ "$(git rev-list --count "origin/$BRANCH..HEAD")" -gt 0 ]; then
   git push -q origin "HEAD:$BRANCH" 2>/dev/null || stop "push to origin/$BRANCH failed"
