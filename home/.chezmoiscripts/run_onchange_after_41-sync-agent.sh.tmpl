@@ -1,7 +1,7 @@
 {{ if eq .chezmoi.os "darwin" -}}
 #!/usr/bin/env bash
 # Starts the launchd agent that runs dotfiles-sync every 10 minutes.
-# Reruns when the agent changes: {{ include "Library/LaunchAgents/dotfiles-sync.plist.tmpl" | sha256sum }}
+# Reruns when the agent changes: {{ include "private_Library/LaunchAgents/dotfiles-sync.plist.tmpl" | sha256sum }}
 # An agent that is already loaded keeps its old settings until the next login:
 # unloading it here could kill the sync that is running this script.
 set -euo pipefail
