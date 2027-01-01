@@ -2,7 +2,7 @@
 # Keeps this machine's dotfiles and the git remote in step:
 #   1. copies edits made to chezmoi-managed files in the home directory back
 #      into the repo, then commits repo edits once they have been untouched
-#      for QUIET_SECONDS
+#      for QUIET_SECONDS, unless they look like they contain a secret
 #   2. rebases onto the remote branch and pushes
 #   3. runs `chezmoi apply` so new links appear and changed setup scripts run
 # Before 1 and after 3 it runs helium-settings, which syncs Helium browser
@@ -50,6 +50,22 @@ if command -v flock >/dev/null; then
   flock -n 9 || skip "another sync is running"
 fi
 
+# Prints the staged files whose added lines look like they hold a key, token or
+# password. Prints names only, so the secret never reaches the journal.
+staged_secrets() {
+  local path added
+  local known='-----BEGIN [A-Z ]*PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|glpat-[A-Za-z0-9_-]{20,}|(AKIA|ASIA)[0-9A-Z]{16}|AIza[A-Za-z0-9_-]{30,}|GOCSPX-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9_-]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|npm_[A-Za-z0-9]{36}|hf_[A-Za-z0-9]{30,}|tskey-[A-Za-z0-9-]{16,}|eyJ[A-Za-z0-9_-]{15,}\.eyJ[A-Za-z0-9_-]{15,}|[MNO][A-Za-z0-9_-]{23,25}\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27,}'
+  local named='(api_?-?key|secret|token|passw(or)?d|auth_?-?code)[A-Za-z0-9_-]*["'\'']?[[:space:]]*[:=][[:space:]]*["'\'']?[A-Za-z0-9+/_=-]{20,}'
+  while IFS= read -r -d '' path; do
+    added="$(git --literal-pathspecs diff --cached --no-ext-diff --no-textconv --no-color --text -U0 -- "$path" | LC_ALL=C tr -d '\000' | LC_ALL=C sed -n 's/^+//p')"
+    if printf '%s\n' "$added" | LC_ALL=C grep -aE -e "$known" >/dev/null ||
+      # A named value counts only if it has a digit, which skips most code.
+      printf '%s\n' "$added" | LC_ALL=C grep -aoiE -e "$named" | LC_ALL=C sed 's/^[^:=]*[:=]//' | LC_ALL=C grep -a '[0-9]' >/dev/null; then
+      printf '%s\n' "$path"
+    fi
+  done < <(git diff --cached --name-only --diff-filter=d -z)
+}
+
 cd "$repo" || stop "can't open $repo"
 
 # Leave the repo alone while it's on another branch or mid-rebase/merge.
@@ -88,6 +104,11 @@ if [ -n "$(git status --porcelain)" ]; then
   done < <(git status --porcelain -z --untracked-files=all)
 
   git add -A
+  secrets="$(staged_secrets)" || { git reset -q; stop "the secret check failed in $repo"; }
+  if [ -n "$secrets" ]; then
+    git reset -q
+    stop "possible secret in $(printf '%s' "$secrets" | paste -sd, - | sed 's/,/, /g'). Remove it, or commit it by hand if it's safe. The repo is public."
+  fi
   if ! git diff --cached --quiet; then
     count="$(git diff --cached --name-only | wc -l | tr -d ' ')"
     first="$(git diff --cached --name-only | head -n 3 | paste -sd, - | sed 's/,/, /g')"

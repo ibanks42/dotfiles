@@ -1,6 +1,9 @@
 {{- $desktop := promptBoolOnce . "desktop" "desktop machine" true -}}
 {{- $antigravity := promptBoolOnce . "antigravity" "antigravity config" false -}}
 sourceDir = {{ .chezmoi.workingTree | quote }}
+# Write files without group write, whatever the shell's umask. forge refuses
+# to load its plugin if ~/.local is group-writable.
+umask = 0o022
 
 [data]
     desktop = {{ $desktop }}
