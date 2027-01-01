@@ -94,3 +94,4 @@ if enable flyline 2>/dev/null || { [ -r "$HOME/.local/lib/libflyline.so" ] &&
 fi
 # The mise shim can exist with no version set; then this prints nothing.
 command -v fnox >/dev/null && eval "$(fnox activate bash 2>/dev/null)"
+source /home/ibanks/.config/op/plugins.sh
