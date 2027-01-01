@@ -23,6 +23,7 @@
 ## Punctuation
 
 - NEVER use emdashes (Unicode U+2014). Rewrite sentences using commas, colons, parentheses, periods, or hyphens instead. This applies everywhere: replies, UI copy, code comments, commit messages, and documentation.
+
 ## Describe what code does, not what it doesn't
 
 Don't list absent features, dependencies, or mechanisms ("no X, Y, or Z", "without A or B", "doesn't require X or Y"). Mention an absence only if a reader would reasonably expect the thing to exist AND its absence changes how they use or maintain the code. If one absence matters, state that one plainly. Don't pad lists to three items. Say what the code does in concrete terms (inputs, outputs, why it exists). Don't replace a list of absences with a label ("pure", "simple", "lightweight") or a reassurance ("unchanged", "safe", "no impact").
