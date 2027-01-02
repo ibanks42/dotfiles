@@ -8,6 +8,7 @@
   },
   "plugins": [
     "{env:HOME}/dev/opencode-antigravity-acp",
+    "{env:HOME}/dev/opencode-usage",
     {
       "package": "{env:HOME}/dev/opencode-captain",
       "options": {
