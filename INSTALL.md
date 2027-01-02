@@ -1,6 +1,6 @@
 # Installing these dotfiles (instructions for an agent)
 
-This file tells a coding agent (Claude Code, Codex, and so on) how to set up
+This file tells a coding agent (Claude Code, OpenCode, and so on) how to set up
 these dotfiles on a machine. [chezmoi](https://chezmoi.io) creates the config
 links and runs the setup scripts (see [chezmoi](#chezmoi)). You, the agent,
 install the packages, run chezmoi, and do the steps chezmoi doesn't cover,
@@ -403,7 +403,6 @@ Antigravity, and the file itself for the other agents:
 | Agent | Target |
 |---|---|
 | Claude Code | `~/.claude/CLAUDE.md` |
-| Codex | `~/.codex/AGENTS.md` |
 | OpenCode | `~/.config/opencode/AGENTS.md` |
 
 ### Helium (browser)

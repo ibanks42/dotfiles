@@ -28,11 +28,6 @@
     },
     {
       "machine": null,
-      "path": "~/.codex/worktrees",
-      "depth": 2
-    },
-    {
-      "machine": null,
       "path": "~/.local/share/opencode/worktree",
       "depth": 1
     },

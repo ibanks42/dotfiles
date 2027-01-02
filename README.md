@@ -10,7 +10,7 @@ git clone https://github.com/ibanks42/dotfiles.git ~/dotfiles
 chezmoi init --source ~/dotfiles --apply
 ```
 
-Packages are installed by a coding agent (Claude Code, Codex, ...):
+Packages are installed by a coding agent (Claude Code, OpenCode, ...):
 
 > Install my dotfiles by following INSTALL.md in https://github.com/ibanks42/dotfiles
 
