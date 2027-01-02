@@ -34,7 +34,7 @@ alias lsa="ls -a"
 alias lt="eza --tree --level=2 --long --icons --git"
 alias lta="lt -a"
 alias ff="fzf --preview 'bat --style=numbers --color=always {}'"
-command -v fd  >/dev/null || alias fd=fdfind
+command -v fd >/dev/null || alias fd=fdfind
 command -v bat >/dev/null || alias bat=batcat
 alias ..="cd .."
 alias ...="cd ../.."
@@ -75,7 +75,10 @@ fi
 # Show the cursor again before each prompt, in case a program (nvim, a TUI
 # that crashed) exited with the cursor still hidden. Added last, as its own
 # PROMPT_COMMAND entry, so starship's rewrite doesn't drop it. Keeps $?.
-_show_cursor() { local s=$?; printf '\e[?25h'; return $s; }
+_show_cursor() {
+  local s=$?
+  printf '\e[?25h'; return $s
+}
 PROMPT_COMMAND+=(_show_cursor)
 
 # User snippets, then machine-specific settings (last, so they can override anything).
@@ -94,4 +97,6 @@ if enable flyline 2>/dev/null || { [ -r "$HOME/.local/lib/libflyline.so" ] &&
 fi
 # The mise shim can exist with no version set; then this prints nothing.
 command -v fnox >/dev/null && eval "$(fnox activate bash 2>/dev/null)"
-source /home/ibanks/.config/op/plugins.sh
+
+# Cloudflare CLI bash completions
+if [ -f '/home/server/.config/cloudflare/completions/cf.bash' ]; then source '/home/server/.config/cloudflare/completions/cf.bash'; fi
